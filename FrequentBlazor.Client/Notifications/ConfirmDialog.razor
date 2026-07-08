@@ -1,0 +1,95 @@
+@namespace FrequentBlazor.Client.Notifications
+@implements IAsyncDisposable
+@inject IJSRuntime JsRuntime
+
+@*
+    Uses the native <dialog> element rather than a hand-rolled Bootstrap-modal div — it gives
+    focus trapping and focus-restore-on-close for free (real accessibility behavior this
+    component didn't have before), a native ::backdrop for the dimming overlay instead of a
+    manual rgba() div, and ESC-to-close built in.
+
+    Since showModal()/close() are imperative DOM methods with no first-class Blazor binding,
+    a small JS interop module drives them. The one thing worth testing in an actual browser
+    rather than trusting the compile: ESC dismisses the dialog natively, without going through
+    Respond() below — @onclose is relied on as the single place that completes the awaited
+    Task in every case (button click or ESC), so it doesn't hang forever if the exact wiring
+    of that event isn't what's expected.
+
+    ConfirmAsync(string, string) renders the message as plain text via
+    RenderTreeBuilder.AddContent — never a MarkupString cast — see the version history for why
+    that specific choice matters (a real stored-XSS pattern in the prior project this was
+    ported from). A RenderFragment overload exists for genuinely rich content, but that makes
+    raw HTML the caller's own explicit choice, not this component's default.
+*@
+
+<dialog @ref="dialogElement_" @onclose="HandleDialogClosed" class="p-0 border-0 rounded shadow">
+    <div class="modal-content" style="min-width: 300px;">
+        <div class="modal-header">
+            <h5 class="modal-title">@title_</h5>
+        </div>
+        <div class="modal-body">
+            @message_
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" @onclick="() => Respond(false)">@CancelText</button>
+            <button class="btn btn-primary" @onclick="() => Respond(true)">@ConfirmText</button>
+        </div>
+    </div>
+</dialog>
+
+@code {
+    private const string JsModulePath = "./_content/FrequentBlazor.Client/confirmDialog.js";
+
+    /// <summary>Text for the confirm button. Default "OK".</summary>
+    [Parameter]
+    public string ConfirmText { get; set; } = "OK";
+
+    /// <summary>Text for the cancel button. Default "Cancel".</summary>
+    [Parameter]
+    public string CancelText { get; set; } = "Cancel";
+
+    private ElementReference dialogElement_;
+    private IJSObjectReference jsModule_ = null!;
+    private string title_ = string.Empty;
+    private RenderFragment message_ = _ => { };
+    private TaskCompletionSource<bool> responseSource_ = null!;
+    private bool pendingResult_;
+
+    /// <summary>Shows the dialog with a plain-text message and returns whether the user confirmed.</summary>
+    public Task<bool> ConfirmAsync(string title, string message) =>
+        ConfirmAsync(title, builder => builder.AddContent(0, message));
+
+    /// <summary>Shows the dialog with rich content and returns whether the user confirmed.</summary>
+    public async Task<bool> ConfirmAsync(string title, RenderFragment message)
+    {
+        title_ = title;
+        message_ = message;
+        pendingResult_ = false;
+        responseSource_ = new TaskCompletionSource<bool>();
+        StateHasChanged();
+
+        jsModule_ ??= await JsRuntime.InvokeAsync<IJSObjectReference>("import", JsModulePath);
+        await jsModule_.InvokeVoidAsync("showModal", dialogElement_);
+
+        return await responseSource_.Task;
+    }
+
+    // Records the choice and asks the browser to close the dialog — HandleDialogClosed (fired
+    // by the native `close` event either way) is what actually resolves the awaited Task, so
+    // an ESC dismissal (which never calls this method) still resolves correctly, as "not confirmed."
+    private void Respond(bool confirmed)
+    {
+        pendingResult_ = confirmed;
+        _ = jsModule_.InvokeVoidAsync("close", dialogElement_);
+    }
+
+    private void HandleDialogClosed() => responseSource_.SetResult(pendingResult_);
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        if (jsModule_ is not null)
+        {
+            await jsModule_.DisposeAsync();
+        }
+    }
+}

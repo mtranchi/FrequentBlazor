@@ -1,0 +1,54 @@
+@namespace FrequentBlazor.Client.AutoForm
+@using FrequentBlazor.Client.EditForm
+
+@*
+    Renders one input per public, supported-type property of Model — see
+    FormMetadataCache.IsSupportedScalarType for what's covered today. Reflection's only job
+    at render time is picking which strongly-typed field component to mount (via
+    DynamicComponent, the built-in component for exactly this "type only known at runtime"
+    case); everything inside that mounted component is ordinary, statically-typed Blazor code.
+*@
+
+<EditFormEnhanced Model="Model" OnValidSubmit="OnValidSubmit">
+    <DataAnnotationsValidator />
+
+    @foreach (var field in FormFields)
+    {
+        <DynamicComponent Type="GetFieldComponentType(field)" Parameters="GetFieldParameters(field)" />
+    }
+
+    @ChildContent
+</EditFormEnhanced>
+
+@code {
+    /// <summary>The model instance to render fields for and bind edits back onto.</summary>
+    [Parameter, EditorRequired]
+    public object Model { get; set; } = null!;
+
+    /// <summary>Invoked when the form passes validation and is submitted.</summary>
+    [Parameter]
+    public EventCallback OnValidSubmit { get; set; }
+
+    /// <summary>Extra markup rendered inside the form after the generated fields — typically a submit button.</summary>
+    [Parameter]
+    public RenderFragment ChildContent { get; set; }
+
+    private IReadOnlyList<FormFieldMetadata> FormFields => FormMetadataCache.GetFields(Model.GetType());
+
+    private static Type GetFieldComponentType(FormFieldMetadata field) => field.InputKind switch
+    {
+        InputKind.Text => typeof(Fields.TextInput),
+        InputKind.TextArea => typeof(Fields.TextAreaInput),
+        InputKind.Number => typeof(Fields.NumberInput<>).MakeGenericType(field.ValueType),
+        InputKind.Date => typeof(Fields.DateInput<>).MakeGenericType(field.ValueType),
+        InputKind.Checkbox => typeof(Fields.CheckboxInput),
+        InputKind.EnumSelect => typeof(Fields.SelectInput<>).MakeGenericType(field.ValueType),
+        _ => throw new NotSupportedException($"No field component registered for {field.InputKind}.")
+    };
+
+    private Dictionary<string, object> GetFieldParameters(FormFieldMetadata field) => new()
+    {
+        [nameof(Fields.TextInput.Field)] = field,
+        [nameof(Fields.TextInput.Model)] = Model
+    };
+}

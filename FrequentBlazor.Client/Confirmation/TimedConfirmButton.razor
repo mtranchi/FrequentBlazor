@@ -1,0 +1,94 @@
+@namespace FrequentBlazor.Client.Confirmation
+@implements IDisposable
+
+@*
+    Android Auto's "Timed Button" pattern (see developer.android.com/design/ui/cars/guides/components/button):
+    a default action that fires automatically after a set delay, shown by a darker shade sweeping
+    across the button from the trailing edge as time runs out. Clicking the button confirms
+    immediately; the separate Cancel button stops it. Built from scratch — Android Auto's own
+    implementation (androidx.car.app.model.Action.FLAG_DEFAULT) is rendered by the Car App
+    Library's host template renderer, not something a web page can call into. Progress is driven
+    by a real System.Threading.Timer ticking every 50ms rather than a pure CSS animation/transition,
+    so completion is a genuine C# event this component controls directly (an @onanimationend-style
+    DOM callback would work too, but isn't a standard Blazor-bound event the way @onclick is).
+*@
+
+<div class="d-flex gap-2">
+    <button type="button" class="btn btn-outline-secondary flex-fill" @onclick="Cancel">
+        @CancelLabel
+    </button>
+    <button
+        type="button"
+        class="btn btn-primary flex-fill position-relative overflow-hidden"
+        style="isolation: isolate;"
+        @onclick="ConfirmNow">
+        <span
+            class="position-absolute top-0 end-0 h-100"
+            style="width: @((progress_ * 100).ToString(System.Globalization.CultureInfo.InvariantCulture))%; background-color: rgba(0, 0, 0, 0.3); z-index: 0;">
+        </span>
+        <span class="position-relative" style="z-index: 1;">@Label</span>
+    </button>
+</div>
+
+@code {
+    /// <summary>Text on the primary (default) action button. Default "Start".</summary>
+    [Parameter]
+    public string Label { get; set; } = "Start";
+
+    /// <summary>Text on the cancel button. Default "Cancel".</summary>
+    [Parameter]
+    public string CancelLabel { get; set; } = "Cancel";
+
+    /// <summary>Seconds before the default action fires automatically.</summary>
+    [Parameter]
+    public int SecondsToWait { get; set; } = 4;
+
+    /// <summary>Raised when the countdown completes, or the button is clicked directly.</summary>
+    [Parameter]
+    public EventCallback OnConfirmed { get; set; }
+
+    /// <summary>Raised when Cancel is clicked before the countdown completes.</summary>
+    [Parameter]
+    public EventCallback OnCancelled { get; set; }
+
+    private System.Threading.Timer timer_ = null!;
+    private double progress_;
+    private bool resolved_;
+
+    protected override void OnInitialized()
+    {
+        var start = DateTime.UtcNow;
+        timer_ = new System.Threading.Timer(
+            _ =>
+            {
+                var elapsedSeconds = (DateTime.UtcNow - start).TotalSeconds;
+                progress_ = Math.Min(1.0, elapsedSeconds / SecondsToWait);
+                _ = InvokeAsync(StateHasChanged);
+
+                if (progress_ >= 1.0)
+                {
+                    _ = InvokeAsync(() => Resolve(OnConfirmed));
+                }
+            },
+            null,
+            TimeSpan.Zero,
+            TimeSpan.FromMilliseconds(50));
+    }
+
+    private Task Cancel() => Resolve(OnCancelled);
+
+    private Task ConfirmNow() => Resolve(OnConfirmed);
+
+    private async Task Resolve(EventCallback callback)
+    {
+        if (resolved_)
+        {
+            return;
+        }
+        resolved_ = true;
+        timer_.Dispose();
+        await callback.InvokeAsync();
+    }
+
+    public void Dispose() => timer_?.Dispose();
+}
