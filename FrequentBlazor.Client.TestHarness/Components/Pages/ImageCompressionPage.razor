@@ -1,0 +1,21 @@
+@page "/image-compression"
+@using FrequentBlazor.Client.Media
+
+<PageTitle>Image Compression</PageTitle>
+
+<main>
+    <h1>Image Compression</h1>
+
+    <ImageShrinkerFileInput OnCompressed="OnCompressed" />
+
+    @if (compressedSizeBytes_ is not null)
+    {
+        <p data-testid="compressed-size">@compressedSizeBytes_</p>
+    }
+</main>
+
+@code {
+    private int? compressedSizeBytes_;
+
+    private void OnCompressed(byte[] compressedBytes) => compressedSizeBytes_ = compressedBytes.Length;
+}

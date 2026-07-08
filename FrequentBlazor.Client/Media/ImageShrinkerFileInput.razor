@@ -1,0 +1,36 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+
+<input type="file" class="form-control" accept="image/*" @ref="inputElementRef_" />
+
+@code {
+    /// <summary>Target output size, in megabytes. Defaults to 0.05 (50 KB) — small on purpose, override for a case that genuinely needs more.</summary>
+    [Parameter]
+    public double MaxSizeMb { get; set; } = 0.05;
+
+    /// <summary>Fires once the selected image has been compressed, with the final bytes.</summary>
+    [Parameter]
+    public EventCallback<byte[]> OnCompressed { get; set; }
+
+    private ElementReference inputElementRef_;
+    private IJSObjectReference module_;
+    private DotNetObjectReference<ImageShrinkerFileInput> selfReference_;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        module_ = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/FrequentBlazor.Client/Media/ImageShrinkerFileInput.razor.js");
+        selfReference_ = DotNetObjectReference.Create(this);
+        await module_.InvokeVoidAsync("attach", inputElementRef_, selfReference_, MaxSizeMb);
+    }
+
+    [JSInvokable]
+    public async Task OnCompressedFromJs(byte[] compressedBytes) => await OnCompressed.InvokeAsync(compressedBytes);
+
+    public async ValueTask DisposeAsync()
+    {
+        selfReference_?.Dispose();
+        if (module_ is not null) await module_.DisposeAsync();
+    }
+}

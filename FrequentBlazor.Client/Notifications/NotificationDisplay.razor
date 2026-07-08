@@ -1,0 +1,36 @@
+@namespace FrequentBlazor.Client.Notifications
+@implements IDisposable
+@inject NotificationService NotificationService
+
+@*
+    Notice.Message is rendered as plain interpolated text (@notice.Message), never a
+    MarkupString — this is the deliberate fix for a real stored-XSS pattern found in the
+    prior project's equivalent, where a similar toast/log viewer rendered untrusted data
+    (a spoofable request header) as raw HTML. There's no supported way to render rich HTML
+    through this component; that's intentional, not an oversight.
+*@
+
+<div class="toast-container position-fixed top-0 end-0 p-3">
+    @foreach (var notice in NotificationService.Notices)
+    {
+        <div class="toast show align-items-center text-bg-@LevelClass(notice.Level) border-0">
+            <div class="d-flex">
+                <div class="toast-body">@notice.Message</div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => NotificationService.NoticesChanged += StateHasChanged;
+
+    public void Dispose() => NotificationService.NoticesChanged -= StateHasChanged;
+
+    private static string LevelClass(NoticeLevel level) => level switch
+    {
+        NoticeLevel.Success => "success",
+        NoticeLevel.Warning => "warning",
+        NoticeLevel.Error => "danger",
+        _ => "info"
+    };
+}

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Authors>Michael Tranchida</Authors>
+    <Description>Reusable Blazor UI components, headlined by AutoForm — a reflection-driven form generator that renders directly from your model's DataAnnotations.</Description>
+    <PackageProjectUrl>https://sentienthumans.com</PackageProjectUrl>
+    <!-- TODO: fill in RepositoryUrl once the GitHub repo exists, see CLAUDE.md's Extract task -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.9" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.9" />
+  </ItemGroup>
+
+</Project>

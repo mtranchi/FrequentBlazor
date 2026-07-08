@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Authors>Michael Tranchida</Authors>
+    <Description>Generic server-side infrastructure paired with FrequentBlazor.Client.</Description>
+    <PackageProjectUrl>https://sentienthumans.com</PackageProjectUrl>
+    <!-- TODO: fill in RepositoryUrl once the GitHub repo exists, see CLAUDE.md's Extract task -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HtmlSanitizer" Version="9.0.892" />
+  </ItemGroup>
+
+</Project>

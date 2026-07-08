@@ -1,0 +1,21 @@
+@namespace FrequentBlazor.Client.Notifications
+@implements IDisposable
+@inject ApiService ApiService
+
+@* A viewport-masking spinner shown automatically while ApiService has a request in flight. *@
+
+@if (ApiService.IsBusy)
+{
+    <div class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
+         style="background-color: rgba(255,255,255,0.6); z-index: 1050;">
+        <div class="spinner-border" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => ApiService.BusyStateChanged += StateHasChanged;
+
+    public void Dispose() => ApiService.BusyStateChanged -= StateHasChanged;
+}
