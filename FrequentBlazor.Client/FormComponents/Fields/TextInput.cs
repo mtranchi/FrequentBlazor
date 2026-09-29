@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
 
-namespace FrequentBlazor.Client.AutoForm.Fields;
+namespace FrequentBlazor.Client.FormComponents.Fields;
 
 /// <summary>
 /// A version of the native <see cref="InputText"/> that adds a label and validation message
@@ -10,7 +10,7 @@ namespace FrequentBlazor.Client.AutoForm.Fields;
 /// <c>ValueExpression</c>, and <c>AdditionalAttributes</c> are the same inherited parameters,
 /// not redeclared, so <c>&lt;TextInput @bind-Value="model.Name" /&gt;</c> works exactly
 /// like the native component would. <see cref="Field"/>/<see cref="Model"/> are an additional,
-/// optional pair AutoFormComponent sets to drive those same inherited parameters reflectively —
+/// optional pair AutoForm sets to drive those same inherited parameters reflectively —
 /// set either Value directly, or Field+Model, not both.
 /// </summary>
 public class TextInput : InputText
@@ -61,10 +61,11 @@ public class TextInput : InputText
     {
         var id = FieldAccessibility.GenerateId(ValueExpression, formInstanceId_);
         var validationMessageId = $"{id}-validation";
+        var isRequired = Field?.IsRequired ?? false;
         var isInvalid = FieldAccessibility.IsInvalid(AmbientEditContext, FieldIdentifier.Create(ValueExpression));
         AdditionalAttributes = FieldAccessibility.BuildInputAttributes(
-            AdditionalAttributes, id, validationMessageId, Field?.IsRequired ?? false, isInvalid);
+            AdditionalAttributes, id, validationMessageId, isRequired, isInvalid, "form-control");
 
-        InputRenderer.Render(builder, DisplayName, id, validationMessageId, ValueExpression, base.BuildRenderTree);
+        InputRenderer.Render(builder, DisplayName, id, validationMessageId, ValueExpression, isRequired, base.BuildRenderTree);
     }
 }

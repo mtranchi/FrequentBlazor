@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 
-namespace FrequentBlazor.Client.AutoForm;
+namespace FrequentBlazor.Client.FormComponents;
 
 /// <summary>
 /// Builds compiled getter/setter delegates for a property via expression trees, instead of

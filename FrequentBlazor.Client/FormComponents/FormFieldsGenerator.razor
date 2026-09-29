@@ -1,0 +1,59 @@
+@namespace FrequentBlazor.Client.FormComponents
+@using FrequentBlazor.Client.FormComponents
+
+@*
+    Renders one input per public, supported-type property of the ambient EditContext's Model —
+    see FormMetadataCache.IsSupportedScalarType for what's covered today. Meant to be dropped
+    inside an already-open EditFormEnhanced (native EditForm cascades its EditContext to
+    descendants, same mechanism every Fields/*.cs component already relies on for its own
+    validation-state check) rather than requiring its own Model parameter -- e.g.:
+
+    <EditFormEnhanced Model="room" OnValidSubmit="Save">
+        <FormFieldsGenerator />
+        <button type="submit">Save</button>
+    </EditFormEnhanced>
+
+    This is deliberately the explicit pattern every consumer writes, rather than something
+    hidden behind a single opaque wrapper component -- typing "EditForm" surfaces
+    EditFormEnhanced in Intellisense, and from there it's a short, discoverable step to also
+    reach for this. AutoForm.razor is a thin convenience wrapper composing exactly this pattern
+    for the common case where a form is nothing but auto-generated fields; reach for
+    EditFormEnhanced + FormFieldsGenerator directly instead whenever a form mixes generated
+    fields with a manual one (see TenantApplicationDetailPage.razor's Room picker, [FormIgnore]'d
+    out of generation and rendered by hand alongside this).
+
+    Reflection's only job at render time is picking which strongly-typed field component to
+    mount (via DynamicComponent, the built-in component for exactly this "type only known at
+    runtime" case); everything inside that mounted component is ordinary, statically-typed
+    Blazor code.
+*@
+
+@foreach (var field in FormFields)
+{
+    <DynamicComponent Type="GetFieldComponentType(field)" Parameters="GetFieldParameters(field)" />
+}
+
+@code {
+    [CascadingParameter]
+    private EditContext AmbientEditContext { get; set; } = null!;
+
+    private IReadOnlyList<FormFieldMetadata> FormFields => FormMetadataCache.GetFields(AmbientEditContext.Model.GetType());
+
+    private static Type GetFieldComponentType(FormFieldMetadata field) => field.InputKind switch
+    {
+        InputKind.Text => typeof(Fields.TextInput),
+        InputKind.Phone => typeof(Fields.PhoneInput),
+        InputKind.TextArea => typeof(Fields.TextAreaInput),
+        InputKind.Number => typeof(Fields.NumberInput<>).MakeGenericType(field.ValueType),
+        InputKind.Date => typeof(Fields.DateInput<>).MakeGenericType(field.ValueType),
+        InputKind.Checkbox => typeof(Fields.CheckboxInput),
+        InputKind.EnumSelect => typeof(Fields.SelectInput<>).MakeGenericType(field.ValueType),
+        _ => throw new NotSupportedException($"No field component registered for {field.InputKind}.")
+    };
+
+    private Dictionary<string, object> GetFieldParameters(FormFieldMetadata field) => new()
+    {
+        [nameof(Fields.TextInput.Field)] = field,
+        [nameof(Fields.TextInput.Model)] = AmbientEditContext.Model
+    };
+}

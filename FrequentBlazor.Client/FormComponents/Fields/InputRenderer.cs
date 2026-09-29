@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
 
-namespace FrequentBlazor.Client.AutoForm.Fields;
+namespace FrequentBlazor.Client.FormComponents.Fields;
 
 /// <summary>
 /// The shared "label above, native input, validation message below" layout every custom *Input component
@@ -18,6 +18,9 @@ internal static class InputRenderer
     /// Renders the label/input/validation-message wrapper. <paramref name="renderBaseInput"/>
     /// is the base native component's own <c>BuildRenderTree</c> (e.g. <c>base.BuildRenderTree</c>),
     /// so the actual <c>&lt;input&gt;</c> markup is still the framework's, not reimplemented here.
+    /// <paramref name="isRequired"/> adds a red asterisk after the label text -- presentation
+    /// only, the real enforcement is <c>aria-required</c>/DataAnnotations validation, already
+    /// wired up separately by <see cref="FieldAccessibility.BuildInputAttributes"/>.
     /// </summary>
     public static void Render<TValue>(
         RenderTreeBuilder builder,
@@ -25,6 +28,7 @@ internal static class InputRenderer
         string inputId,
         string validationMessageId,
         Expression<Func<TValue>> valueExpression,
+        bool isRequired,
         Action<RenderTreeBuilder> renderBaseInput)
     {
         builder.OpenElement(0, "div");
@@ -36,14 +40,22 @@ internal static class InputRenderer
             builder.AddAttribute(3, "class", "form-label");
             builder.AddAttribute(4, "for", inputId);
             builder.AddContent(5, label);
+            if (isRequired)
+            {
+                builder.OpenElement(6, "span");
+                builder.AddAttribute(7, "class", "ms-1 text-danger");
+                builder.AddAttribute(8, "aria-hidden", "true");
+                builder.AddContent(9, "*");
+                builder.CloseElement();
+            }
             builder.CloseElement();
         }
 
         renderBaseInput(builder);
 
-        builder.OpenComponent<ValidationMessage<TValue>>(6);
-        builder.AddComponentParameter(7, nameof(ValidationMessage<TValue>.For), valueExpression);
-        builder.AddComponentParameter(8, "AdditionalAttributes",
+        builder.OpenComponent<ValidationMessage<TValue>>(10);
+        builder.AddComponentParameter(11, nameof(ValidationMessage<TValue>.For), valueExpression);
+        builder.AddComponentParameter(12, "AdditionalAttributes",
             new Dictionary<string, object> { ["id"] = validationMessageId, ["role"] = "alert" });
         builder.CloseComponent();
 
@@ -52,14 +64,17 @@ internal static class InputRenderer
 
     /// <summary>
     /// The checkbox-specific layout — checkbox first, label after, both inside a Bootstrap
-    /// <c>form-check</c> wrapper, which reads better than label-above-checkbox.
+    /// <c>form-check</c> wrapper, which reads better than label-above-checkbox. Generic so it
+    /// covers both <see cref="CheckboxInput"/> (plain bool) and <see cref="NullableCheckboxInput"/>
+    /// (bool?, tri-state).
     /// </summary>
-    public static void RenderCheckbox(
+    public static void RenderCheckbox<TValue>(
         RenderTreeBuilder builder,
         string label,
         string inputId,
         string validationMessageId,
-        Expression<Func<bool>> valueExpression,
+        Expression<Func<TValue>> valueExpression,
+        bool isRequired,
         Action<RenderTreeBuilder> renderBaseInput)
     {
         builder.OpenElement(0, "div");
@@ -73,12 +88,20 @@ internal static class InputRenderer
             builder.AddAttribute(3, "class", "form-check-label");
             builder.AddAttribute(4, "for", inputId);
             builder.AddContent(5, label);
+            if (isRequired)
+            {
+                builder.OpenElement(6, "span");
+                builder.AddAttribute(7, "class", "ms-1 text-danger");
+                builder.AddAttribute(8, "aria-hidden", "true");
+                builder.AddContent(9, "*");
+                builder.CloseElement();
+            }
             builder.CloseElement();
         }
 
-        builder.OpenComponent<ValidationMessage<bool>>(6);
-        builder.AddComponentParameter(7, nameof(ValidationMessage<bool>.For), valueExpression);
-        builder.AddComponentParameter(8, "AdditionalAttributes",
+        builder.OpenComponent<ValidationMessage<TValue>>(10);
+        builder.AddComponentParameter(11, nameof(ValidationMessage<TValue>.For), valueExpression);
+        builder.AddComponentParameter(12, "AdditionalAttributes",
             new Dictionary<string, object> { ["id"] = validationMessageId, ["role"] = "alert" });
         builder.CloseComponent();
 

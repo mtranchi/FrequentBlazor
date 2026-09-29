@@ -1,0 +1,40 @@
+@namespace FrequentBlazor.Client.Features
+
+@*
+    Renders a running "what does this app actually do" list — icon, title, description per
+    feature — as a responsive Bootstrap card grid. Meant to be dropped onto a landing/home page
+    (Blazor's equivalent of DriversApp's Flutter in-app Features screen — see this session's
+    cross-app standing rule in root CLAUDE.md), or reused anywhere a features showcase is needed.
+    Purely a display component: the consuming app supplies its own kept-up-to-date
+    List<AppFeatureEntry> as plain data, the same split AutoForm uses between rendering and model.
+*@
+
+@if (!string.IsNullOrWhiteSpace(Heading))
+{
+    <h2 class="mb-4">@Heading</h2>
+}
+
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    @foreach (var feature in Features)
+    {
+        <div class="col">
+            <div class="card h-100">
+                <div class="card-body">
+                    <i class="@feature.IconCssClass fs-2 text-primary mb-2" aria-hidden="true"></i>
+                    <h3 class="h5 card-title">@feature.Title</h3>
+                    <p class="card-text">@feature.Description</p>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The features to display, in display order.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AppFeatureEntry> Features { get; set; } = [];
+
+    /// <summary>Heading rendered above the grid. Pass null/empty to omit (e.g. if the page already has its own heading).</summary>
+    [Parameter]
+    public string? Heading { get; set; } = "Features";
+}

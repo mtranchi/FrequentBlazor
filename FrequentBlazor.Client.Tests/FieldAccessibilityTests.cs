@@ -1,6 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.AspNetCore.Components.Forms;
-using FrequentBlazor.Client.AutoForm.Fields;
+using FrequentBlazor.Client.FormComponents.Fields;
 
 namespace FrequentBlazor.Client.Tests;
 
@@ -25,21 +25,29 @@ public class FieldAccessibilityTests
     [Fact]
     public void BuildInputAttributes_SetsAriaRequiredOnlyWhenRequired()
     {
-        var required = FieldAccessibility.BuildInputAttributes(new Dictionary<string, object>(), "id1", "id1-validation", isRequired: true, isInvalid: false);
-        var optional = FieldAccessibility.BuildInputAttributes(new Dictionary<string, object>(), "id2", "id2-validation", isRequired: false, isInvalid: false);
+        var required = FieldAccessibility.BuildInputAttributes(new Dictionary<string, object>(), "id1", "id1-validation", isRequired: true, isInvalid: false, "form-control");
+        var optional = FieldAccessibility.BuildInputAttributes(new Dictionary<string, object>(), "id2", "id2-validation", isRequired: false, isInvalid: false, "form-control");
 
         Assert.Equal("true", required["aria-required"]);
         Assert.False(optional.ContainsKey("aria-required"));
     }
 
     [Fact]
-    public void BuildInputAttributes_PreservesConsumerSuppliedAttributes()
+    public void BuildInputAttributes_AppliesBaseClassWhenNoConsumerClassSupplied()
+    {
+        var result = FieldAccessibility.BuildInputAttributes(new Dictionary<string, object>(), "id1", "id1-validation", isRequired: false, isInvalid: false, "form-control");
+
+        Assert.Equal("form-control", result["class"]);
+    }
+
+    [Fact]
+    public void BuildInputAttributes_MergesBaseClassWithConsumerSuppliedClass()
     {
         var existing = new Dictionary<string, object> { ["class"] = "my-input" };
 
-        var result = FieldAccessibility.BuildInputAttributes(existing, "id1", "id1-validation", isRequired: false, isInvalid: false);
+        var result = FieldAccessibility.BuildInputAttributes(existing, "id1", "id1-validation", isRequired: false, isInvalid: false, "form-control");
 
-        Assert.Equal("my-input", result["class"]);
+        Assert.Equal("form-control my-input", result["class"]);
     }
 
     [Fact]

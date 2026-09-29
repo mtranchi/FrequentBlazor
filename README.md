@@ -12,9 +12,9 @@ See each project's own `CLAUDE.md` for design notes and usage.
 ## Usage
 
 ```razor
-<AutoFormComponent Model="myModel" OnValidSubmit="Save">
+<AutoForm Model="myModel" OnValidSubmit="Save">
     <button type="submit" class="btn btn-primary">Save</button>
-</AutoFormComponent>
+</AutoForm>
 ```
 
 ## License

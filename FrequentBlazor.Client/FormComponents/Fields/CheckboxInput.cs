@@ -2,14 +2,14 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
 
-namespace FrequentBlazor.Client.AutoForm.Fields;
+namespace FrequentBlazor.Client.FormComponents.Fields;
 
 /// <summary>
-/// A version of the native <see cref="InputDate{TValue}"/> that adds a label and validation
-/// message around it. See <see cref="TextInput"/> for the inheritance/Field+Model pattern
-/// this follows.
+/// A version of the native <see cref="InputCheckbox"/> that adds a label and validation
+/// message alongside it. See <see cref="TextInput"/> for the inheritance/Field+Model
+/// pattern this follows.
 /// </summary>
-public class DateInput<TValue> : InputDate<TValue>
+public class CheckboxInput : InputCheckbox
 {
     /// <summary>When set, drives Value/ValueChanged/ValueExpression from this field's metadata.</summary>
     [Parameter]
@@ -34,9 +34,9 @@ public class DateInput<TValue> : InputDate<TValue>
         if (parameters.TryGetValue<FormFieldMetadata>(nameof(Field), out var field) && field is not null)
         {
             var model = parameters.GetValueOrDefault<object>(nameof(Model));
-            Value = (TValue)field.Getter(model);
-            ValueChanged = EventCallback.Factory.Create<TValue>(this, v => field.Setter(model, v));
-            ValueExpression = PropertyAccessor.BuildValueExpression<TValue>(field.Property, model);
+            Value = (bool)field.Getter(model);
+            ValueChanged = EventCallback.Factory.Create<bool>(this, v => field.Setter(model, v));
+            ValueExpression = PropertyAccessor.BuildValueExpression<bool>(field.Property, model);
         }
 
         return base.SetParametersAsync(parameters);
@@ -53,10 +53,11 @@ public class DateInput<TValue> : InputDate<TValue>
     {
         var id = FieldAccessibility.GenerateId(ValueExpression, formInstanceId_);
         var validationMessageId = $"{id}-validation";
+        var isRequired = Field?.IsRequired ?? false;
         var isInvalid = FieldAccessibility.IsInvalid(AmbientEditContext, FieldIdentifier.Create(ValueExpression));
         AdditionalAttributes = FieldAccessibility.BuildInputAttributes(
-            AdditionalAttributes, id, validationMessageId, Field?.IsRequired ?? false, isInvalid);
+            AdditionalAttributes, id, validationMessageId, isRequired, isInvalid, "form-check-input");
 
-        InputRenderer.Render(builder, DisplayName, id, validationMessageId, ValueExpression, base.BuildRenderTree);
+        InputRenderer.RenderCheckbox(builder, DisplayName, id, validationMessageId, ValueExpression, isRequired, base.BuildRenderTree);
     }
 }

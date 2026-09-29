@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using FrequentBlazor.Client.AutoForm;
+using FrequentBlazor.Client.FormComponents;
 
 namespace FrequentBlazor.Client.Tests;
 

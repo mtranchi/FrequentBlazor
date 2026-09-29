@@ -1,0 +1,20 @@
+@namespace FrequentBlazor.Client.Loading
+
+@*
+    Every page's "waiting on the initial API call" state was a hand-copied <p>Loading…</p> —
+    centralizing it here means the presentation (spinner, wording, layout) can change once for
+    every consuming page instead of being hunted down across N files. role="status" makes screen
+    readers announce it when it appears; the spinner itself is aria-hidden since Message already
+    conveys the same information textually.
+*@
+
+<div class="d-flex align-items-center gap-2" role="status">
+    <div class="spinner-border spinner-border-sm" aria-hidden="true"></div>
+    <span>@Message</span>
+</div>
+
+@code {
+    /// <summary>Text shown next to the spinner. Default "Loading…".</summary>
+    [Parameter]
+    public string Message { get; set; } = "Loading…";
+}

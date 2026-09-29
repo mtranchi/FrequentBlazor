@@ -4,11 +4,11 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Reflection;
 using System.Text.RegularExpressions;
 
-namespace FrequentBlazor.Client.AutoForm;
+namespace FrequentBlazor.Client.FormComponents;
 
 /// <summary>
 /// Reflects over a model type exactly once and caches the result. This is the only place in
-/// the AutoForm library that does real reflection work — <see cref="AutoFormComponent"/> and
+/// the AutoForm library that does real reflection work — <see cref="AutoForm"/> and
 /// the field components never touch <see cref="PropertyInfo"/> themselves, they just read the
 /// cached <see cref="FormFieldMetadata"/> list and call its compiled Getter/Setter delegates.
 /// </summary>
@@ -17,7 +17,7 @@ public static partial class FormMetadataCache
     private static readonly ConcurrentDictionary<Type, IReadOnlyList<FormFieldMetadata>> cache_ = new();
 
     /// <summary>
-    /// The fields <see cref="AutoFormComponent"/> should render for <paramref name="modelType"/>,
+    /// The fields <see cref="AutoForm"/> should render for <paramref name="modelType"/>,
     /// in declaration order. Computed once per type and cached for the lifetime of the app.
     /// </summary>
     public static IReadOnlyList<FormFieldMetadata> GetFields(Type modelType) =>
@@ -42,7 +42,8 @@ public static partial class FormMetadataCache
 
     private static FormFieldMetadata BuildFieldMetadata(PropertyInfo property)
     {
-        var inputKind = ResolveInputKind(property.PropertyType, property.GetCustomAttribute<MaxLengthAttribute>());
+        var isPhone = property.GetCustomAttribute<PhoneAttribute>() is not null;
+        var inputKind = ResolveInputKind(property.PropertyType, property.GetCustomAttribute<MaxLengthAttribute>(), isPhone);
 
         return new FormFieldMetadata
         {
@@ -78,7 +79,7 @@ public static partial class FormMetadataCache
         type == typeof(int) || type == typeof(decimal) || type == typeof(double)
             || type == typeof(float) || type == typeof(long) || type == typeof(short) || type == typeof(byte);
 
-    private static InputKind ResolveInputKind(Type propertyType, MaxLengthAttribute maxLength)
+    private static InputKind ResolveInputKind(Type propertyType, MaxLengthAttribute maxLength, bool isPhone)
     {
         var underlyingType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
 
@@ -88,6 +89,7 @@ public static partial class FormMetadataCache
         if (IsNumeric(underlyingType)) return InputKind.Number;
 
         // Only string reaches here — see IsSupportedScalarType.
+        if (isPhone) return InputKind.Phone;
         return maxLength is { Length: > 256 } ? InputKind.TextArea : InputKind.Text;
     }
 

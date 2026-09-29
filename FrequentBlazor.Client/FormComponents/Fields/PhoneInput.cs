@@ -1,15 +1,17 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.Web;
 
-namespace FrequentBlazor.Client.AutoForm.Fields;
+namespace FrequentBlazor.Client.FormComponents.Fields;
 
 /// <summary>
-/// A version of the native <see cref="InputTextArea"/> that adds a label and validation
-/// message around it — the multi-line counterpart to <see cref="TextInput"/>, mounted
-/// for string properties whose <c>[MaxLength]</c> is long enough to warrant a text area.
+/// A version of the native <see cref="InputText"/> for phone numbers. Formats live as the user
+/// types (see <see cref="PhoneNumberMask"/>) -- defaults to a standard US 10-digit mask,
+/// switching to a loose international grouping the moment the user types a leading "+". See
+/// <see cref="TextInput"/> for the inheritance/Field+Model pattern this follows.
 /// </summary>
-public class TextAreaInput : InputTextArea
+public class PhoneInput : InputText
 {
     /// <summary>When set, drives Value/ValueChanged/ValueExpression from this field's metadata.</summary>
     [Parameter]
@@ -53,10 +55,24 @@ public class TextAreaInput : InputTextArea
     {
         var id = FieldAccessibility.GenerateId(ValueExpression, formInstanceId_);
         var validationMessageId = $"{id}-validation";
+        var isRequired = Field?.IsRequired ?? false;
         var isInvalid = FieldAccessibility.IsInvalid(AmbientEditContext, FieldIdentifier.Create(ValueExpression));
-        AdditionalAttributes = FieldAccessibility.BuildInputAttributes(
-            AdditionalAttributes, id, validationMessageId, Field?.IsRequired ?? false, isInvalid);
+        var attributes = new Dictionary<string, object>(FieldAccessibility.BuildInputAttributes(
+            AdditionalAttributes, id, validationMessageId, isRequired, isInvalid, "form-control"))
+        {
+            // Real UX hints (numeric keypad on mobile, browser autofill), not decoration -- the
+            // mask reformats regardless of how the digits got typed in.
+            ["inputmode"] = "tel",
+            ["autocomplete"] = "tel",
+            // The framework's own value/onchange binding (wired up by base.BuildRenderTree below)
+            // only reformats on blur -- this reformats on every keystroke instead, which is what
+            // makes it read as an actual input mask rather than a plain text box.
+            ["oninput"] = EventCallback.Factory.Create<ChangeEventArgs>(this, reformat),
+        };
+        AdditionalAttributes = attributes;
 
-        InputRenderer.Render(builder, DisplayName, id, validationMessageId, ValueExpression, base.BuildRenderTree);
+        InputRenderer.Render(builder, DisplayName, id, validationMessageId, ValueExpression, isRequired, base.BuildRenderTree);
     }
+
+    private void reformat(ChangeEventArgs e) => CurrentValueAsString = PhoneNumberMask.Format(e.Value?.ToString());
 }

@@ -1,5 +1,5 @@
 @page "/sample-form"
-@using FrequentBlazor.Client.AutoForm
+@using FrequentBlazor.Client.FormComponents
 @using FrequentBlazor.Client.TestHarness
 
 <PageTitle>Sample Form</PageTitle>
@@ -7,9 +7,9 @@
 <main>
     <h1>Sample Form</h1>
 
-    <AutoFormComponent Model="model_" OnValidSubmit="() => { }">
+    <AutoForm Model="model_" OnValidSubmit="() => { }">
         <button type="submit" class="btn btn-primary">Save</button>
-    </AutoFormComponent>
+    </AutoForm>
 </main>
 
 @code {

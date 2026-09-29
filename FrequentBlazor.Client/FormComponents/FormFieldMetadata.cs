@@ -1,9 +1,9 @@
 using System.Reflection;
 
-namespace FrequentBlazor.Client.AutoForm;
+namespace FrequentBlazor.Client.FormComponents;
 
 /// <summary>
-/// Everything <see cref="AutoFormComponent"/> needs to render one field. Built once per
+/// Everything <see cref="AutoForm"/> needs to render one field. Built once per
 /// property by <see cref="FormMetadataCache"/> and cached — never rebuilt per model instance
 /// or per render. <see cref="Getter"/>/<see cref="Setter"/> are compiled expression-tree
 /// delegates, not raw reflection calls, so reading/writing the field at render time is a
@@ -34,7 +34,7 @@ public sealed class FormFieldMetadata
     /// <summary>Whether the property has <c>[Required]</c>.</summary>
     public bool IsRequired { get; init; }
 
-    /// <summary>The property's <c>[MaxLength]</c>, if any — only meaningful for <see cref="FrequentBlazor.Client.AutoForm.InputKind.Text"/>/<see cref="FrequentBlazor.Client.AutoForm.InputKind.TextArea"/>.</summary>
+    /// <summary>The property's <c>[MaxLength]</c>, if any — only meaningful for <see cref="FrequentBlazor.Client.FormComponents.InputKind.Text"/>/<see cref="FrequentBlazor.Client.FormComponents.InputKind.TextArea"/>.</summary>
     public int? MaxLength { get; init; }
 
     /// <summary>Reads the current value of this property off a model instance.</summary>
