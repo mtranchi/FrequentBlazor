@@ -1,0 +1,147 @@
+@namespace FrequentBlazor.Client.Navigation
+@using Microsoft.AspNetCore.Components.Routing
+@implements IDisposable
+@inject NavigationManager NavigationManager
+
+@*
+    A left-anchored slide-out navigation panel -- the same pattern Android/Material Design calls
+    a "navigation drawer": a hamburger button (rendered by this component itself) toggles a panel
+    that slides in from the left edge over a dimmed backdrop. Built entirely on Bootstrap's
+    vendored `.offcanvas`/`.offcanvas-start` CSS (already shipped in wwwroot/bootstrap) via plain
+    class toggling from C# state -- no bootstrap.bundle.js, matching every other interactive
+    component in this package (see this package's own CLAUDE.md). That means Bootstrap's own JS
+    focus-trap/backdrop-lifecycle isn't available, so both are hand-rolled here without any
+    hand-written JS: Escape closes it via a plain @onkeydown, and focus moves to the panel's close
+    button on open / back to the toggle button on close via Blazor's built-in
+    ElementReference.FocusAsync (a framework API, not custom JS).
+*@
+
+<button type="button" class="btn btn-link" @ref="toggleButton_" @onclick="toggle"
+        aria-expanded="@(isOpen_ ? "true" : "false")" aria-controls="@panelId_" aria-label="@ToggleLabel">
+    <i class="bi bi-list" aria-hidden="true"></i>
+</button>
+
+<div class="offcanvas-backdrop fade @(isOpen_ ? "show" : "")" style="@(isOpen_ ? "" : "display:none;")" @onclick="close"></div>
+
+<div id="@panelId_" class="offcanvas offcanvas-start @(isOpen_ ? "show" : "")" tabindex="-1"
+     role="dialog" aria-modal="@(isOpen_ ? "true" : "false")" aria-label="@Title" @onkeydown="handleKeyDown"
+     @ontouchstart="handleTouchStart" @ontouchend="handleTouchEnd">
+    <div class="offcanvas-header">
+        <h2 class="offcanvas-title h5">@Title</h2>
+        <button type="button" class="btn-close" @ref="closeButton_" @onclick="close" aria-label="Close menu"></button>
+    </div>
+    <div class="offcanvas-body">
+        @ChildContent
+        <hr />
+        @* Standing rule: every nav drawer gets a reload button, not just an app-specific add-on --
+           an installed PWA has no browser chrome (no address bar, no refresh button), so this is
+           the only in-app recovery path for a front end that's stuck without having thrown an
+           unhandled exception (the #blazor-error-ui boundary covers the case where one was
+           thrown). Force-reloads via full navigation rather than Blazor's own re-render, so it
+           still works even if component state itself is the thing that's wedged. *@
+        <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="reloadApp">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reload App
+        </button>
+    </div>
+</div>
+
+@code {
+    /// <summary>Heading shown at the top of the drawer panel. Default "Menu".</summary>
+    [Parameter]
+    public string Title { get; set; } = "Menu";
+
+    /// <summary>Accessible label for the hamburger toggle button. Default "Menu".</summary>
+    [Parameter]
+    public string ToggleLabel { get; set; } = "Menu";
+
+    /// <summary>The drawer's content -- typically a &lt;NavigationDrawerLinks&gt; or similar nav list.</summary>
+    [Parameter]
+    public RenderFragment ChildContent { get; set; } = null!;
+
+    private readonly string panelId_ = $"nav-drawer-{Guid.NewGuid():N}";
+    private ElementReference toggleButton_;
+    private ElementReference closeButton_;
+    private bool isOpen_;
+    private bool shouldFocusClose_;
+    private bool shouldFocusToggle_;
+
+    protected override void OnInitialized()
+    {
+        // The drawer's own ChildContent is arbitrary caller-supplied markup (nav links), so there's
+        // no generic way to intercept "a link inside was clicked" directly -- closing on any route
+        // change instead covers that case (and any other navigation-triggering action) without the
+        // consuming app's link component needing to remember to close the drawer itself.
+        NavigationManager.LocationChanged += handleLocationChanged;
+    }
+
+    private void handleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (!isOpen_) return;
+
+        isOpen_ = false;
+        shouldFocusToggle_ = false; // navigating away -- no toggle button worth restoring focus to
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= handleLocationChanged;
+    }
+
+    private void toggle()
+    {
+        isOpen_ = !isOpen_;
+        shouldFocusClose_ = isOpen_;
+        shouldFocusToggle_ = !isOpen_;
+    }
+
+    private void close()
+    {
+        if (!isOpen_) return;
+
+        isOpen_ = false;
+        shouldFocusToggle_ = true;
+    }
+
+    private void reloadApp() => NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+
+    private void handleKeyDown(KeyboardEventArgs e)
+    {
+        if (isOpen_ && e.Key == "Escape") close();
+    }
+
+    // Swipe-to-close, the standard mobile gesture for a left-anchored drawer -- tracked via
+    // Blazor's own touch event args rather than hand-written JS, matching this component's
+    // existing no-JS approach for focus/backdrop. Only the horizontal distance matters (a
+    // leftward swipe past the threshold closes it); vertical scrolling within the panel's own
+    // content doesn't accumulate enough deltaX to trigger it.
+    private const double SwipeCloseThresholdPx = 50;
+    private double touchStartX_;
+
+    private void handleTouchStart(TouchEventArgs e)
+    {
+        if (e.Touches.Length > 0) touchStartX_ = e.Touches[0].ClientX;
+    }
+
+    private void handleTouchEnd(TouchEventArgs e)
+    {
+        if (e.ChangedTouches.Length == 0) return;
+
+        var deltaX = e.ChangedTouches[0].ClientX - touchStartX_;
+        if (deltaX < -SwipeCloseThresholdPx) close();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (shouldFocusClose_)
+        {
+            shouldFocusClose_ = false;
+            await closeButton_.FocusAsync();
+        }
+        else if (shouldFocusToggle_)
+        {
+            shouldFocusToggle_ = false;
+            await toggleButton_.FocusAsync();
+        }
+    }
+}

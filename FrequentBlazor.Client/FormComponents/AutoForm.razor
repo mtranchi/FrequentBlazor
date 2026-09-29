@@ -1,0 +1,33 @@
+@namespace FrequentBlazor.Client.FormComponents
+@using FrequentBlazor.Client.FormComponents
+
+@*
+    A thin convenience wrapper composing EditFormEnhanced + FormFieldsGenerator for the common
+    case where a form is nothing but auto-generated fields -- see FormFieldsGenerator.razor's
+    own doc comment for the reasoning behind exposing that piece directly too, and for when to
+    reach for it instead of this (any form that mixes generated fields with a manual one).
+*@
+
+<EditFormEnhanced Model="Model" OnValidSubmit="OnValidSubmit" AdditionalAttributes="AdditionalAttributes">
+    <DataAnnotationsValidator />
+    <FormFieldsGenerator />
+    @ChildContent
+</EditFormEnhanced>
+
+@code {
+    /// <summary>The model instance to render fields for and bind edits back onto.</summary>
+    [Parameter, EditorRequired]
+    public object Model { get; set; } = null!;
+
+    /// <summary>Invoked when the form passes validation and is submitted.</summary>
+    [Parameter]
+    public EventCallback OnValidSubmit { get; set; }
+
+    /// <summary>Extra markup rendered inside the form after the generated fields — typically a submit button.</summary>
+    [Parameter]
+    public RenderFragment ChildContent { get; set; }
+
+    /// <summary>Passed through to the underlying &lt;form&gt; element — e.g. autocomplete="off".</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object> AdditionalAttributes { get; set; }
+}

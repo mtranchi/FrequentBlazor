@@ -1,0 +1,7 @@
+/* Bootstrap's own default (--bs-offcanvas-width: 400px) overflows a phone-width viewport,
+   pushing the close button off-screen. min() keeps a comfortable fixed width on larger screens
+   while shrinking to leave a visible backdrop strip -- and the close button on-screen -- on
+   anything narrower. */
+.offcanvas-start {
+    --bs-offcanvas-width: min(320px, 85vw);
+}

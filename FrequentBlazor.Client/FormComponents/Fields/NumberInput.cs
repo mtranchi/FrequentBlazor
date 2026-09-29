@@ -2,18 +2,16 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
 
-namespace FrequentBlazor.Client.AutoForm.Fields;
+namespace FrequentBlazor.Client.FormComponents.Fields;
 
 /// <summary>
-/// A version of the native <see cref="InputSelect{TValue}"/> that adds a label and validation
-/// message around it. When <see cref="Field"/> is set (by AutoFormComponent, for an enum
-/// property), the option list is generated automatically from the enum's values via
-/// <c>ChildContent</c> — the same parameter a developer would otherwise populate by hand with
-/// their own <c>&lt;option&gt;</c> elements when using this standalone.
+/// A version of the native <see cref="InputNumber{TValue}"/> that adds a label and validation
+/// message around it. See <see cref="TextInput"/> for the inheritance/Field+Model pattern
+/// this follows.
 /// </summary>
-public class SelectInput<TValue> : InputSelect<TValue>
+public class NumberInput<TValue> : InputNumber<TValue>
 {
-    /// <summary>When set, drives Value/ValueChanged/ValueExpression/ChildContent from this field's metadata (TValue must be an enum).</summary>
+    /// <summary>When set, drives Value/ValueChanged/ValueExpression from this field's metadata.</summary>
     [Parameter]
     public FormFieldMetadata Field { get; set; } = null!;
 
@@ -39,7 +37,6 @@ public class SelectInput<TValue> : InputSelect<TValue>
             Value = (TValue)field.Getter(model);
             ValueChanged = EventCallback.Factory.Create<TValue>(this, v => field.Setter(model, v));
             ValueExpression = PropertyAccessor.BuildValueExpression<TValue>(field.Property, model);
-            ChildContent = BuildEnumOptions;
         }
 
         return base.SetParametersAsync(parameters);
@@ -52,26 +49,15 @@ public class SelectInput<TValue> : InputSelect<TValue>
         base.OnParametersSet();
     }
 
-    private void BuildEnumOptions(RenderTreeBuilder builder)
-    {
-        var sequence = 0;
-        foreach (var value in Enum.GetValues(typeof(TValue)))
-        {
-            builder.OpenElement(sequence++, "option");
-            builder.AddAttribute(sequence++, "value", value!.ToString());
-            builder.AddContent(sequence++, value.ToString());
-            builder.CloseElement();
-        }
-    }
-
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         var id = FieldAccessibility.GenerateId(ValueExpression, formInstanceId_);
         var validationMessageId = $"{id}-validation";
+        var isRequired = Field?.IsRequired ?? false;
         var isInvalid = FieldAccessibility.IsInvalid(AmbientEditContext, FieldIdentifier.Create(ValueExpression));
         AdditionalAttributes = FieldAccessibility.BuildInputAttributes(
-            AdditionalAttributes, id, validationMessageId, Field?.IsRequired ?? false, isInvalid);
+            AdditionalAttributes, id, validationMessageId, isRequired, isInvalid, "form-control");
 
-        InputRenderer.Render(builder, DisplayName, id, validationMessageId, ValueExpression, base.BuildRenderTree);
+        InputRenderer.Render(builder, DisplayName, id, validationMessageId, ValueExpression, isRequired, base.BuildRenderTree);
     }
 }

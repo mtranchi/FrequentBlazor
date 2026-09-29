@@ -1,0 +1,26 @@
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider ServiceProvider
+
+<PageTitle>@computedTitle</PageTitle>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    // Overrides whatever PageTitleSuffixProvider the app registered in DI, for the rare page that
+    // needs something other than the app-wide suffix. Most pages should leave this unset.
+    [Parameter]
+    public string? Suffix { get; set; }
+
+    // Resolved via IServiceProvider.GetService (nullable), not @inject -- an app that hasn't
+    // registered a PageTitleSuffixProvider must still render fine, just with no suffix appended,
+    // rather than throwing at every single page.
+    private string computedTitle
+    {
+        get
+        {
+            var suffix = Suffix ?? ServiceProvider.GetService<PageTitleSuffixProvider>()?.Suffix;
+            return string.IsNullOrEmpty(suffix) ? Title : $"{Title} {suffix}";
+        }
+    }
+}

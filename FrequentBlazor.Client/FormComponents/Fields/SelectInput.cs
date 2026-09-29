@@ -2,16 +2,19 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
 
-namespace FrequentBlazor.Client.AutoForm.Fields;
+namespace FrequentBlazor.Client.FormComponents.Fields;
 
 /// <summary>
-/// A version of the native <see cref="InputNumber{TValue}"/> that adds a label and validation
-/// message around it. See <see cref="TextInput"/> for the inheritance/Field+Model pattern
-/// this follows.
+/// A version of the native <see cref="InputSelect{TValue}"/> that adds a label and validation
+/// message around it. The option list is generated automatically from <typeparamref name="TValue"/>'s
+/// enum values whenever <c>ChildContent</c> isn't explicitly supplied — true whether driven by
+/// <see cref="Field"/> (AutoForm) or used standalone with just <c>@bind-Value</c>, so a caller
+/// only ever needs to hand-write <c>&lt;option&gt;</c> elements for a non-enum <c>TValue</c> or a
+/// custom option order/subset.
 /// </summary>
-public class NumberInput<TValue> : InputNumber<TValue>
+public class SelectInput<TValue> : InputSelect<TValue>
 {
-    /// <summary>When set, drives Value/ValueChanged/ValueExpression from this field's metadata.</summary>
+    /// <summary>When set, drives Value/ValueChanged/ValueExpression/ChildContent from this field's metadata (TValue must be an enum).</summary>
     [Parameter]
     public FormFieldMetadata Field { get; set; } = null!;
 
@@ -37,6 +40,7 @@ public class NumberInput<TValue> : InputNumber<TValue>
             Value = (TValue)field.Getter(model);
             ValueChanged = EventCallback.Factory.Create<TValue>(this, v => field.Setter(model, v));
             ValueExpression = PropertyAccessor.BuildValueExpression<TValue>(field.Property, model);
+            ChildContent = BuildEnumOptions;
         }
 
         return base.SetParametersAsync(parameters);
@@ -46,17 +50,35 @@ public class NumberInput<TValue> : InputNumber<TValue>
     {
         if (Field is not null && string.IsNullOrEmpty(DisplayName)) DisplayName = Field.DisplayName;
 
+        // Standalone usage (no Field) never got a ChildContent from SetParametersAsync above --
+        // auto-populate it here too, so <SelectInput @bind-Value="model.SomeEnum" /> works exactly
+        // like the AutoForm-driven case rather than silently rendering an empty <select>.
+        if (ChildContent is null && typeof(TValue).IsEnum) ChildContent = BuildEnumOptions;
+
         base.OnParametersSet();
+    }
+
+    private void BuildEnumOptions(RenderTreeBuilder builder)
+    {
+        var sequence = 0;
+        foreach (var value in Enum.GetValues(typeof(TValue)))
+        {
+            builder.OpenElement(sequence++, "option");
+            builder.AddAttribute(sequence++, "value", value!.ToString());
+            builder.AddContent(sequence++, value.ToString());
+            builder.CloseElement();
+        }
     }
 
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         var id = FieldAccessibility.GenerateId(ValueExpression, formInstanceId_);
         var validationMessageId = $"{id}-validation";
+        var isRequired = Field?.IsRequired ?? false;
         var isInvalid = FieldAccessibility.IsInvalid(AmbientEditContext, FieldIdentifier.Create(ValueExpression));
         AdditionalAttributes = FieldAccessibility.BuildInputAttributes(
-            AdditionalAttributes, id, validationMessageId, Field?.IsRequired ?? false, isInvalid);
+            AdditionalAttributes, id, validationMessageId, isRequired, isInvalid, "form-select");
 
-        InputRenderer.Render(builder, DisplayName, id, validationMessageId, ValueExpression, base.BuildRenderTree);
+        InputRenderer.Render(builder, DisplayName, id, validationMessageId, ValueExpression, isRequired, base.BuildRenderTree);
     }
 }

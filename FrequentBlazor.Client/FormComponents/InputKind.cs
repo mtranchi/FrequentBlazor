@@ -1,4 +1,4 @@
-namespace FrequentBlazor.Client.AutoForm;
+namespace FrequentBlazor.Client.FormComponents;
 
 /// <summary>
 /// The kind of input control an auto-generated form field should render as. Resolved once
@@ -8,6 +8,9 @@ public enum InputKind
 {
     /// <summary>A single-line text box (any <see cref="string"/> property, short MaxLength).</summary>
     Text,
+
+    /// <summary>A live-masked phone number box (a <see cref="string"/> property with <c>[Phone]</c>).</summary>
+    Phone,
 
     /// <summary>A multi-line text box (a <see cref="string"/> property with a long MaxLength).</summary>
     TextArea,

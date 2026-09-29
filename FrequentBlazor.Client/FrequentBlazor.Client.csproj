@@ -9,7 +9,7 @@
     <Authors>Michael Tranchida</Authors>
     <Description>Reusable Blazor UI components, headlined by AutoForm — a reflection-driven form generator that renders directly from your model's DataAnnotations.</Description>
     <PackageProjectUrl>https://sentienthumans.com</PackageProjectUrl>
-    <!-- TODO: fill in RepositoryUrl once the GitHub repo exists, see CLAUDE.md's Extract task -->
+    <RepositoryUrl>https://github.com/mtranchi/FrequentBlazor</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
@@ -19,8 +19,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.9" />
-    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.9" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.12" />
   </ItemGroup>
 
 </Project>

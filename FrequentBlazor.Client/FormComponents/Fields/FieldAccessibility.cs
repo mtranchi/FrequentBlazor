@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.AspNetCore.Components.Forms;
 
-namespace FrequentBlazor.Client.AutoForm.Fields;
+namespace FrequentBlazor.Client.FormComponents.Fields;
 
 /// <summary>
 /// The `id`/`for`/`aria-*` wiring shared by every custom *Input component, pulled out so it's written
@@ -16,7 +16,7 @@ internal static class FieldAccessibility
         $"{ExtractMemberName(valueExpression)}-{formInstanceId:N}";
 
     /// <summary>
-    /// Merges `id`/`aria-describedby`/`aria-required`/`aria-invalid` on top of whatever
+    /// Merges `id`/`aria-describedby`/`aria-required`/`aria-invalid`/`class` on top of whatever
     /// `AdditionalAttributes` the consumer's markup already produced this render. Safe to call
     /// every render (not just once) — Blazor re-derives the catch-all `AdditionalAttributes`
     /// dictionary fresh from the consumer's markup each parameter-set cycle, so there's no
@@ -24,8 +24,16 @@ internal static class FieldAccessibility
     /// specifically needs to be recomputed every render since validation state changes without
     /// necessarily changing any of this component's own parameters.
     /// </summary>
+    /// <param name="baseClass">
+    /// The Bootstrap class this field type always needs (e.g. "form-control", "form-select") --
+    /// applied unconditionally, not left for every call site to remember to pass. Merged ahead
+    /// of, not instead of, any caller-supplied `class` in `existing` (e.g. a layout utility class
+    /// like "mb-2" on one specific field) -- AutoForm-generated fields pass no explicit class at
+    /// all, so without this they'd render completely unstyled.
+    /// </param>
     public static IReadOnlyDictionary<string, object> BuildInputAttributes(
-        IReadOnlyDictionary<string, object> existing, string id, string validationMessageId, bool isRequired, bool isInvalid)
+        IReadOnlyDictionary<string, object> existing, string id, string validationMessageId, bool isRequired, bool isInvalid,
+        string baseClass)
     {
         var attributes = existing is null
             ? new Dictionary<string, object>()
@@ -35,6 +43,10 @@ internal static class FieldAccessibility
         attributes["aria-describedby"] = validationMessageId;
         attributes["aria-invalid"] = isInvalid ? "true" : "false";
         if (isRequired) attributes["aria-required"] = "true";
+
+        attributes["class"] = attributes.TryGetValue("class", out var existingClass) && !string.IsNullOrWhiteSpace(existingClass as string)
+            ? $"{baseClass} {existingClass}"
+            : baseClass;
 
         return attributes;
     }

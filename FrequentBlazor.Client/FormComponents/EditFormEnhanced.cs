@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
 
-namespace FrequentBlazor.Client.EditForm;
+namespace FrequentBlazor.Client.FormComponents;
 
 /// <summary>
 /// A version of the native <see cref="Microsoft.AspNetCore.Components.Forms.EditForm"/> that
@@ -22,10 +22,22 @@ namespace FrequentBlazor.Client.EditForm;
 /// not a redesign.
 /// </para>
 /// <para>
-/// Known limitation: the <see cref="EditForm.OnInvalidSubmit"/> wrapping (for scroll-to-invalid)
-/// captures the caller's callback once, the first time parameters are set. Swapping in a
-/// different <c>OnInvalidSubmit</c> delegate on a later render isn't picked up — fine for the
-/// normal "bind once to a method" usage, not for a dynamically-changing delegate.
+/// Also auto-clears <see cref="EditContext.IsModified()"/> after a successful
+/// <see cref="EditForm.OnValidSubmit"/> completes (without throwing) — otherwise the unsaved-
+/// changes guard above fires on the very navigation a valid submit's own callback triggers (e.g.
+/// navigating to a post-login/post-save page), which is never what a caller wants: a field that
+/// was "modified" only because the user filled out and submitted the form isn't an unsaved
+/// change anymore once that submission has been handled. A caller whose OnValidSubmit handler
+/// completes normally but didn't actually persist anything (e.g. it displays a validation-style
+/// error and returns without throwing) is responsible for calling
+/// <see cref="EditContext.MarkAsUnmodified()"/>'s inverse itself if it needs the guard to still
+/// fire — there's no way for this wrapper to distinguish that case from a real success.
+/// </para>
+/// <para>
+/// Known limitation: the <see cref="EditForm.OnInvalidSubmit"/> and <see cref="EditForm.OnValidSubmit"/>
+/// wrapping above captures the caller's callback once, the first time parameters are set. Swapping in a
+/// different delegate on a later render isn't picked up — fine for the normal "bind once to a
+/// method" usage, not for a dynamically-changing delegate.
 /// </para>
 /// </summary>
 public class EditFormEnhanced : Microsoft.AspNetCore.Components.Forms.EditForm, IAsyncDisposable
@@ -47,6 +59,8 @@ public class EditFormEnhanced : Microsoft.AspNetCore.Components.Forms.EditForm, 
     private IJSObjectReference jsModule_ = null!;
     private EventCallback<EditContext> userOnInvalidSubmit_;
     private bool onInvalidSubmitWrapped_;
+    private EventCallback<EditContext> userOnValidSubmit_;
+    private bool onValidSubmitWrapped_;
 
     protected override void OnParametersSet()
     {
@@ -55,6 +69,13 @@ public class EditFormEnhanced : Microsoft.AspNetCore.Components.Forms.EditForm, 
             userOnInvalidSubmit_ = OnInvalidSubmit;
             OnInvalidSubmit = EventCallback.Factory.Create<EditContext>(this, HandleInvalidSubmit);
             onInvalidSubmitWrapped_ = true;
+        }
+
+        if (!onValidSubmitWrapped_)
+        {
+            userOnValidSubmit_ = OnValidSubmit;
+            OnValidSubmit = EventCallback.Factory.Create<EditContext>(this, HandleValidSubmit);
+            onValidSubmitWrapped_ = true;
         }
 
         base.OnParametersSet();
@@ -93,6 +114,16 @@ public class EditFormEnhanced : Microsoft.AspNetCore.Components.Forms.EditForm, 
         jsModule_ ??= await JsRuntime.InvokeAsync<IJSObjectReference>("import", JsModulePath);
         await jsModule_.InvokeVoidAsync("scrollToFirstInvalid", wrapperElement_);
         await userOnInvalidSubmit_.InvokeAsync(editContext);
+    }
+
+    // Only reached once validation has already passed, so any exception here is the caller's
+    // handler failing, not a validation failure — let it propagate rather than swallowing it, and
+    // deliberately don't mark the context unmodified in that case, since whatever the handler was
+    // trying to save/do didn't complete.
+    private async Task HandleValidSubmit(EditContext editContext)
+    {
+        await userOnValidSubmit_.InvokeAsync(editContext);
+        editContext.MarkAsUnmodified();
     }
 
     private async Task HandleBeforeInternalNavigation(LocationChangingContext context)

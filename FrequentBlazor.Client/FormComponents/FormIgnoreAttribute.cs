@@ -1,4 +1,4 @@
-namespace FrequentBlazor.Client.AutoForm;
+namespace FrequentBlazor.Client.FormComponents;
 
 /// <summary>
 /// Excludes a public property from auto-generated forms — e.g. a UI-only flag that has its

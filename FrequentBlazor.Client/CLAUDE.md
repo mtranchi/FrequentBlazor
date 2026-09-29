@@ -9,7 +9,7 @@ Future use: any Blazor app in this monorepo, and publicly — this package (toge
 
 1. **One-time inspection, cached per Type** (`FormMetadataCache`) — reflects over a model's public properties exactly once per `Type` (via `ConcurrentDictionary<Type, IReadOnlyList<FormFieldMetadata>>`), building a `FormFieldMetadata` per supported property. This is the *only* place real reflection happens.
 2. **Compiled accessors, not raw reflection calls** (`PropertyAccessor`) — builds a `Func<object, object>`/`Action<object, object>` per property via expression trees, compiled once. Every subsequent read/write during rendering is a normal delegate call, not a `PropertyInfo.GetValue`/`SetValue` call — this is what keeps a generically-built form fast.
-3. **The field components are genuine subclasses of the native Blazor input components, not wrappers around them** — `Fields/TextInput : InputText`, `TextAreaInput : InputTextArea`, `NumberInput<TValue> : InputNumber<TValue>`, `DateInput<TValue> : InputDate<TValue>`, `CheckboxInput : InputCheckbox`, `SelectInput<TValue> : InputSelect<TValue>`. Because they're real subclasses, `Value`/`ValueChanged`/`ValueExpression`/`AdditionalAttributes` are the same *inherited* parameters, not redeclared — `<TextInput @bind-Value="model.Name" />` behaves exactly like `<InputText @bind-Value="model.Name" />` would, standalone, with no AutoForm involved at all. Each one adds a `DisplayName` label + `ValidationMessage` wrapper by overriding `BuildRenderTree` and calling `base.BuildRenderTree(builder)` for the actual `<input>` — the framework's own rendering/parsing/validation logic (`TryParseValueFromString`, etc.) is untouched and reused, not reimplemented. `AutoFormComponent` mounts these the same way as before (via `DynamicComponent` + `MakeGenericType`, reflection's only remaining job at render time), additionally setting each component's optional `Field`/`Model` parameters. Set either `Value` directly (standalone use) or `Field`+`Model` (AutoForm-driven use), not both.
+3. **The field components are genuine subclasses of the native Blazor input components, not wrappers around them** — `Fields/TextInput : InputText`, `TextAreaInput : InputTextArea`, `NumberInput<TValue> : InputNumber<TValue>`, `DateInput<TValue> : InputDate<TValue>`, `CheckboxInput : InputCheckbox`, `SelectInput<TValue> : InputSelect<TValue>`. Because they're real subclasses, `Value`/`ValueChanged`/`ValueExpression`/`AdditionalAttributes` are the same *inherited* parameters, not redeclared — `<TextInput @bind-Value="model.Name" />` behaves exactly like `<InputText @bind-Value="model.Name" />` would, standalone, with no AutoForm involved at all. Each one adds a `DisplayName` label + `ValidationMessage` wrapper by overriding `BuildRenderTree` and calling `base.BuildRenderTree(builder)` for the actual `<input>` — the framework's own rendering/parsing/validation logic (`TryParseValueFromString`, etc.) is untouched and reused, not reimplemented. `AutoForm` mounts these the same way as before (via `DynamicComponent` + `MakeGenericType`, reflection's only remaining job at render time), additionally setting each component's optional `Field`/`Model` parameters. Set either `Value` directly (standalone use) or `Field`+`Model` (AutoForm-driven use), not both.
 
 This split is the actual fix for "hard to follow": the reflection-feeling code is fully contained in layer 1 (and it's boring, isolated, and cache-friendly), and the field components read like normal Blazor subclassing because that's exactly what they are.
 
@@ -31,18 +31,18 @@ Excludes a property from the generated form even though it's a normal public set
 ## Usage
 
 ```razor
-<AutoFormComponent Model="myRoom" OnValidSubmit="Save">
+<AutoForm Model="myRoom" OnValidSubmit="Save">
     <button type="submit" class="btn btn-primary">Save</button>
-</AutoFormComponent>
+</AutoForm>
 ```
 
 Every public, supported-type property on `myRoom` gets a labeled input with validation wired up via `DataAnnotationsValidator`, driven entirely by the `[Required]`/`[MaxLength]`/`[Display]` attributes already on the entity — no per-field markup to write or maintain.
 
 ## `EditFormEnhanced`
 
-`EditForm/EditFormEnhanced.cs` — a genuine subclass of the native `EditForm` (same relationship as the `*Input` components above: `Model`/`EditContext`/`OnValidSubmit`/`OnInvalidSubmit`/`OnSubmit` are inherited, not redeclared), adding three things wrapped around the base rendering: auto-focus on the first field, scroll-to-first-invalid-field on a failed submit, and a guard against navigating away with unsaved changes (via the built-in `NavigationLock`, checking `EditContext.IsModified()`). `AutoFormComponent` uses this instead of a plain `EditForm` internally.
+`FormComponents/EditFormEnhanced.cs` — a genuine subclass of the native `EditForm` (same relationship as the `*Input` components above: `Model`/`EditContext`/`OnValidSubmit`/`OnInvalidSubmit`/`OnSubmit` are inherited, not redeclared), adding three things wrapped around the base rendering: auto-focus on the first field, scroll-to-first-invalid-field on a failed submit, and a guard against navigating away with unsaved changes (via the built-in `NavigationLock`, checking `EditContext.IsModified()`). `AutoForm` uses this instead of a plain `EditForm` internally.
 
-One thing worth knowing: the unsaved-changes check reads `EditContext.IsModified()` off the inherited `EditContext` property. Whether that property actually reflects the internally-created context when only `Model` is supplied (as `AutoFormComponent` does) — versus staying null in that case — wasn't confirmable via documentation search. **This needs a real browser test before being trusted**, not just a clean compile.
+One thing worth knowing: the unsaved-changes check reads `EditContext.IsModified()` off the inherited `EditContext` property. Whether that property actually reflects the internally-created context when only `Model` is supplied (as `AutoForm` does) — versus staying null in that case — wasn't confirmable via documentation search. **This needs a real browser test before being trusted**, not just a clean compile.
 
 ## `Notifications` — ported from the prior project, with real fixes applied
 
@@ -60,6 +60,33 @@ A self-contained two-file component (`ImageShrinkerFileInput.razor` + colocated 
 
 One real finding from isolating this: a from-scratch diagnostic confirmed Playwright's `SetInputFilesAsync` + a native `change` listener works correctly and instantly (~1s) against a plain, non-Blazor HTML page in this same environment — so the failure is **not** Playwright, not this sandbox's networking, not the `"import"` JS-module-loading convention (already proven working elsewhere in this same harness for `ConfirmDialog`/`EditFormEnhanced`), and not either implementation's specific interop payload direction, since both totally different designs fail identically. That leaves something specific to this Blazor Server test harness's interactive-circuit rendering for this component — most likely something about `OnAfterRenderAsync` timing, or the raw `<input>` element (bypassing Blazor's own `@onchange`/`InputFile` machinery) not surviving Blazor's diffing the way expected. **Not yet isolated. Next session should pick up the debugging from exactly this point** — the file-input-mechanics-work-standalone finding rules out a whole class of explanation and shouldn't need re-proving.
 
+## `Navigation/NavigationDrawer` — a left-anchored slide-out menu (Android/Material "navigation drawer")
+
+Renders its own hamburger toggle button plus the slide-out panel and backdrop, built entirely on Bootstrap's vendored `.offcanvas`/`.offcanvas-start` CSS via plain class toggling from C# state — no `bootstrap.bundle.js`, same as everything else in this package (see "Vendored Bootstrap CSS" below). Since that means Bootstrap's own JS focus-trap/backdrop lifecycle isn't available, both are hand-rolled without any custom JS: Escape closes it via a plain `@onkeydown`, and focus moves to the panel's close button on open / back to the toggle button on close via Blazor's built-in `ElementReference.FocusAsync` (a framework API, not hand-written JS).
+
+```razor
+<NavigationDrawer Title="MyApp">
+    <MyAppNavLinks />
+</NavigationDrawer>
+```
+
+Deliberately takes `ChildContent` rather than owning the link list itself — the drawer shell is reusable across every app in the monorepo, but each app's own nav links are app-specific (roles, routes) and belong in that app's own component (e.g. LandlordApp's `NavigationDrawerLinks.razor`), passed in as the child content. Usually placed once, in a layout's persistent chrome (e.g. `MainLayout.razor`), not per-page.
+
+## Vendored Bootstrap CSS + Bootstrap Icons
+
+`wwwroot/bootstrap/css/bootstrap.min.css` (+ `.map`) and `wwwroot/bootstrap-icons/` (icon font: `bootstrap-icons.min.css` + `fonts/bootstrap-icons.woff2`/`.woff`) are vendored here — built CSS/font artifacts only, no SCSS source, no JS — per the monorepo's no-CDN rule (`packages/dotnet/frequent_blazor` is the one place these live; every consuming app references them via this package's static web assets rather than each vendoring its own copy). Both are MIT-licensed (Bootstrap: The Bootstrap Authors; Bootstrap Icons: The Bootstrap Authors), compatible with this package's own MIT license and safe to redistribute in the public `FrequentBlazor` mirror.
+
+**Deliberately CSS-only, no `bootstrap.bundle.js`.** Interactive components that Bootstrap normally drives via its JS bundle (navbar collapse, modals, dropdowns, accordions) are instead built as ordinary Blazor components toggling CSS classes from C# state (`@onclick` flips a bool bound to a `show`/`collapse` class) — no JS interop needed for any of that. The one real gap this leaves: **no Popper-backed tooltips/popovers** — those depend on Bootstrap's JS bundle for dynamic viewport-aware positioning, which isn't something plain CSS can replicate. Revisit (vendor `bootstrap.bundle.min.js` + its map) only if a real need for tooltips/popovers comes up; don't add it speculatively.
+
+A consuming app's host document (e.g. LandlordApp's `api/Components/App.razor`) references these via:
+```html
+<link rel="stylesheet" href="_content/FrequentBlazor.Client/bootstrap/css/bootstrap.min.css" />
+<link rel="stylesheet" href="_content/FrequentBlazor.Client/bootstrap-icons/bootstrap-icons.min.css" />
+```
+`_content/FrequentBlazor.Client/...` works because static web assets flow transitively through `ProjectReference`s in the SDK — the host app doesn't need to reference this package directly, only whatever Client project already does.
+
+To update either version: re-download the matching npm tarball (`bootstrap`, `bootstrap-icons`), pull only `dist/css/bootstrap.min.css`(+`.map`) and `font/bootstrap-icons.min.css` + `font/fonts/*.woff*` out of it, and overwrite the files above in place — don't vendor the rest of either package's dist output.
+
 ## Accessibility — verified, not just self-reviewed
 
-`FrequentBlazor.Client.TestHarness` (a minimal Blazor Server host with one page, `/sample-form`, rendering `AutoFormComponent` against a model exercising every `InputKind`) plus `FrequentBlazor.Client.A11yTests` (Playwright + `Deque.AxeCore.Playwright`) together are a real, passing, tool-verified accessibility test — not a manual review. Getting it running end-to-end surfaced two real issues along the way, both fixed in the harness rather than the library (since they were about the bare test page, not `AutoForm`'s generated markup): missing `<main>` landmark, missing `<PageTitle>`. Run it with `dotnet test` from `FrequentBlazor.Client.A11yTests`; requires Playwright's Chromium binary installed once per machine via the generated `playwright.ps1 install chromium` script in that project's build output.
+`FrequentBlazor.Client.TestHarness` (a minimal Blazor Server host with one page, `/sample-form`, rendering `AutoForm` against a model exercising every `InputKind`) plus `FrequentBlazor.Client.A11yTests` (Playwright + `Deque.AxeCore.Playwright`) together are a real, passing, tool-verified accessibility test — not a manual review. Getting it running end-to-end surfaced two real issues along the way, both fixed in the harness rather than the library (since they were about the bare test page, not `AutoForm`'s generated markup): missing `<main>` landmark, missing `<PageTitle>`. Run it with `dotnet test` from `FrequentBlazor.Client.A11yTests`; requires Playwright's Chromium binary installed once per machine via the generated `playwright.ps1 install chromium` script in that project's build output.

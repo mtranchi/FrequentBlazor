@@ -1,0 +1,18 @@
+@namespace FrequentBlazor.Client.Loading
+
+@*
+    Matching markup for AsyncDataLoader -- one line in the consuming page instead of every page
+    hand-rolling its own error message + Retry button. Renders nothing while loading/succeeded;
+    only appears once Loader.ErrorMessage is set.
+*@
+
+@if (Loader.ErrorMessage is not null)
+{
+    <p class="text-danger" role="alert">@Loader.ErrorMessage</p>
+    <button type="button" class="btn btn-outline-secondary" @onclick="Loader.RetryAsync">Retry</button>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public AsyncDataLoader Loader { get; set; }
+}
