@@ -3,7 +3,17 @@
 Shared Razor Class Library of reusable Blazor UI. First (and so far only) piece: `AutoForm`, a reflection-driven form generator — the successor to an older "FormFactory" pattern from a prior project that was hard to follow because it did raw reflection (`PropertyInfo.GetValue`/`SetValue`) inline with rendering and hand-rebuilt Blazor's binding plumbing via reflection.
 
 Currently used by: LandlordApp.Client
-Future use: any Blazor app in this monorepo, and publicly — this package (together with its `FrequentBlazor.Server` sibling) is mirrored out to a public GitHub repo, `FrequentBlazor`, under an MIT license. The monorepo here stays the actual development workspace; the public repo is a one-way sync, not the source of truth.
+Future use: any Blazor app in this monorepo, and publicly — this package (together with its `FrequentBlazor.Server` sibling) is mirrored out to a public GitHub repo, `FrequentBlazor` (github.com/mtranchi/FrequentBlazor), under an MIT license. The monorepo here stays the actual development workspace; the public repo is a one-way sync, not the source of truth.
+
+## Standing rule: every commit that touches this package gets synced and pushed to the public mirror too
+
+**Don't let the mirror drift the way it did from 2026-07-07 to 2026-09-29** — the standalone repo sat at its original extraction commit for ~2.5 months (missing the `AutoForm`/`EditForm` → `FormComponents/` reorg, several new components, and a real bug fix) because nothing prompted a sync at the time each change was committed here. When a commit in this monorepo touches anything under `packages/dotnet/frequent_blazor/` (either project), the same commit's push includes syncing that change out to the standalone repo — not a separate, later cleanup pass.
+
+Concretely, from `C:\Users\Mtran\source\repos\FrequentBlazor` (the standalone clone, remote already configured):
+```
+robocopy "C:\Users\Mtran\myClaudeDevApps\packages\dotnet\frequent_blazor" "C:\Users\Mtran\source\repos\FrequentBlazor" //MIR //XD .git bin obj //XF .gitignore //NFL //NDL //NJH
+```
+`/MIR` mirrors deletions too (a file removed/renamed in the monorepo copy gets removed here, not left stale) — the `//` doubling is a Git-Bash-specific escape so MSYS doesn't mangle the `/MIR`/`/XD`/`/XF` flags into paths; use single slashes from PowerShell or cmd instead. Then build + test the standalone copy before committing (it has its own `.Tests`/`.A11yTests` projects — a change that only got verified against the monorepo's copy hasn't actually been verified against what ships publicly, since the two copies' `RepositoryUrl`/package metadata differ and it's a genuinely separate `dotnet build`). Commit with a message describing what changed (not just "sync"), then `git push`.
 
 ## Design — three deliberately separate layers
 
@@ -90,3 +100,10 @@ To update either version: re-download the matching npm tarball (`bootstrap`, `bo
 ## Accessibility — verified, not just self-reviewed
 
 `FrequentBlazor.Client.TestHarness` (a minimal Blazor Server host with one page, `/sample-form`, rendering `AutoForm` against a model exercising every `InputKind`) plus `FrequentBlazor.Client.A11yTests` (Playwright + `Deque.AxeCore.Playwright`) together are a real, passing, tool-verified accessibility test — not a manual review. Getting it running end-to-end surfaced two real issues along the way, both fixed in the harness rather than the library (since they were about the bare test page, not `AutoForm`'s generated markup): missing `<main>` landmark, missing `<PageTitle>`. Run it with `dotnet test` from `FrequentBlazor.Client.A11yTests`; requires Playwright's Chromium binary installed once per machine via the generated `playwright.ps1 install chromium` script in that project's build output.
+
+## `Theme` — light/dark/auto for Bootstrap 5.3
+
+- **`ThemeScript`** — put `<ThemeScript />` in the host page's `<head>` (App.razor, under `<meta charset>`). Emits an inline script (ported from the old Sh10 `App.razor` head script) that sets `<html data-bs-theme>` before first paint from the saved preference (`light|dark|auto`, localStorage key `THEME_KEY`; default `auto` = follow the OS). Improvements over the original: follows live OS changes while in auto, syncs across tabs, survives blocked localStorage, exposes one `window.frequentTheme` object instead of globals. Needs `@using FrequentBlazor.Client.Theme` in App.razor (it's outside the Client project's own `_Imports`).
+- **`ThemePicker`** — Auto/Light/Dark `<select>` calling `frequentTheme.get/set`; already placed in `NavigationDrawer`, so apps using the drawer get it free. Does nothing without `ThemeScript` in the head.
+- Don't use `bg-light`/`text-dark`/`table-light`/`btn-light` in markup: they stay light in dark mode. Use `bg-body-secondary`/`text-body`.
+- Not yet verified in a real browser (build + package tests only).

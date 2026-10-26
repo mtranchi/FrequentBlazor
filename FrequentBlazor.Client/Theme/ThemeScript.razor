@@ -1,0 +1,60 @@
+@namespace FrequentBlazor.Client.Theme
+
+@*
+    Put <ThemeScript /> in the host page's <head> (App.razor), right under <meta charset>. It emits
+    an inline script that runs before first paint and sets <html data-bs-theme> to light or dark
+    from the saved preference ('light' | 'dark' | 'auto'; default 'auto' = follow the device, and
+    keep following it live if the OS flips). No flash of the wrong theme. <ThemePicker /> is the
+    optional control that changes the preference.
+
+    Rendered as a MarkupString from a compile-time constant (not a literal <script> in the .razor)
+    because Razor warns about script tags inside components; the content is fixed, never user input.
+*@
+
+@((MarkupString)ScriptTag)
+
+@code {
+    private const string ScriptTag = """
+        <script>
+        (function () {
+            const STORAGE_KEY = 'THEME_KEY';
+            const root = document.documentElement;
+            const osDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+            // localStorage can throw (blocked site data, private windows); fall back to 'auto'.
+            function readPreference() {
+                try {
+                    const stored = localStorage.getItem(STORAGE_KEY);
+                    return stored === 'light' || stored === 'dark' ? stored : 'auto';
+                } catch (e) {
+                    return 'auto';
+                }
+            }
+
+            function apply() {
+                const preference = readPreference();
+                const theme = preference === 'auto' ? (osDarkQuery.matches ? 'dark' : 'light') : preference;
+                root.setAttribute('data-bs-theme', theme);
+            }
+
+            window.frequentTheme = {
+                get: readPreference,
+                set: function (preference) {
+                    try {
+                        if (preference === 'light' || preference === 'dark') localStorage.setItem(STORAGE_KEY, preference);
+                        else localStorage.removeItem(STORAGE_KEY);
+                    } catch (e) { /* preference just won't persist */ }
+                    apply();
+                }
+            };
+
+            osDarkQuery.addEventListener('change', apply);   // OS flipped while in 'auto'
+            window.addEventListener('storage', function (e) { // another tab changed the preference
+                if (e.key === STORAGE_KEY || e.key === null) apply();
+            });
+
+            apply();
+        })();
+        </script>
+        """;
+}

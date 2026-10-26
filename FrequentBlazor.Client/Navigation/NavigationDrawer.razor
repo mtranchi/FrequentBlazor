@@ -1,5 +1,6 @@
 @namespace FrequentBlazor.Client.Navigation
 @using Microsoft.AspNetCore.Components.Routing
+@using FrequentBlazor.Client.Theme
 @implements IDisposable
 @inject NavigationManager NavigationManager
 
@@ -33,6 +34,7 @@
     <div class="offcanvas-body">
         @ChildContent
         <hr />
+        <div class="mb-3"><ThemePicker /></div>
         @* Standing rule: every nav drawer gets a reload button, not just an app-specific add-on --
            an installed PWA has no browser chrome (no address bar, no refresh button), so this is
            the only in-app recovery path for a front end that's stuck without having thrown an
