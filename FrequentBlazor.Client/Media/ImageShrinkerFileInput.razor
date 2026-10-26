@@ -1,9 +1,13 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JSRuntime
 
-<input type="file" class="form-control" accept="image/*" @ref="inputElementRef_" />
+<input type="file" class="form-control" accept="image/*" @ref="inputElementRef_" @attributes="AdditionalAttributes" />
 
 @code {
+    /// <summary>Extra attributes for the underlying input -- e.g. id (so a &lt;label for&gt; can point at it) or aria-describedby.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public Dictionary<string, object> AdditionalAttributes { get; set; }
+
     /// <summary>Target output size, in megabytes. Defaults to 0.05 (50 KB) — small on purpose, override for a case that genuinely needs more.</summary>
     [Parameter]
     public double MaxSizeMb { get; set; } = 0.05;

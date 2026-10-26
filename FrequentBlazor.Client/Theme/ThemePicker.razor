@@ -1,0 +1,44 @@
+@namespace FrequentBlazor.Client.Theme
+@inject IJSRuntime js
+
+@*
+    Auto / Light / Dark chooser for Bootstrap 5.3's data-bs-theme. Needs wwwroot/theme.js loaded in
+    the host page's <head> (see that file); it owns the real logic, this is just the control.
+    A native <select> with a real <label> keeps it accessible and phone-friendly.
+*@
+
+<label for="@selectId_" class="form-label small mb-1">Theme</label>
+<select id="@selectId_" class="form-select form-select-sm" @onchange="onChange" @attributes="AdditionalAttributes">
+    <option value="auto" selected="@(selected_ == "auto")">Auto (match device)</option>
+    <option value="light" selected="@(selected_ == "light")">Light</option>
+    <option value="dark" selected="@(selected_ == "dark")">Dark</option>
+</select>
+
+@code {
+    [Parameter(CaptureUnmatchedValues = true)]
+    public Dictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private readonly string selectId_ = $"theme-picker-{Guid.NewGuid():N}";
+    private string selected_ = "auto";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            selected_ = await js.InvokeAsync<string>("frequentTheme.get");
+            StateHasChanged();
+        }
+        catch (JSException)
+        {
+            // theme.js not loaded in this host page; the picker stays on "auto" and does nothing.
+        }
+    }
+
+    private async Task onChange(ChangeEventArgs e)
+    {
+        selected_ = e.Value?.ToString() ?? "auto";
+        await js.InvokeVoidAsync("frequentTheme.set", selected_);
+    }
+}
