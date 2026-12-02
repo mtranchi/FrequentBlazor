@@ -97,6 +97,14 @@ A consuming app's host document (e.g. LandlordApp's `api/Components/App.razor`) 
 
 To update either version: re-download the matching npm tarball (`bootstrap`, `bootstrap-icons`), pull only `dist/css/bootstrap.min.css`(+`.map`) and `font/bootstrap-icons.min.css` + `font/fonts/*.woff*` out of it, and overwrite the files above in place — don't vendor the rest of either package's dist output.
 
+## `Loading/AppStartupUi` — loading screen, startup-failure message, `#blazor-error-ui` (2026-12-02)
+
+Put `<AppStartupUi SplashImageUrl="icons/icon-512.png" />` in App.razor's `<body>` right above `<Routes>` (needs `@using FrequentBlazor.Client.Loading`; Bootstrap must be in the head). Static HTML, so it paints before the .NET runtime downloads. `SplashImageUrl` is optional (no URL means no `<img>` at all, so no broken image); `Message` defaults to "Loading…".
+- **Loading screen:** full-screen cover, optional image, Bootstrap spinner, `role="status"`. An inline script removes it when Blazor renders its first element (the element right after Blazor's `<!--Blazor:...-->` marker; an element injected elsewhere, e.g. by a browser extension, does not count). After 20 s it adds a Reload button but keeps the spinner (slow is not failed).
+- **Startup failure:** a failed framework script or runtime download (unhandled rejection/error mentioning `_framework`, `dotnet`, `download '...'`) reloads once by itself (at most once a minute, tracked in `sessionStorage`), then replaces the spinner with "The app couldn't finish loading" and a Reload button (`role="alert"`). Found when `System.*.wasm` failed to download in Firefox ("NetworkError") and the page just stayed blank; a plain reload fixed it.
+- **`#blazor-error-ui`:** the Microsoft template's "An unhandled error has occurred. Reload" bar (Bootstrap `alert-danger`, theme-aware, dismiss button), which Blazor's own script reveals on an unhandled exception after startup. Don't also put one in a layout (the TestHarness keeps its own).
+- Used by LandlordApp (with the 512 icon) and MyDeadMansSwitch (no image). Browser-tested 2026-12-02 on LandlordApp's local test copy in dark mode: normal load, framework script blocked, simulated download rejection. Not tested in Firefox or on a phone. Sh10 (outside this repo) does not have it yet.
+
 ## Accessibility — verified, not just self-reviewed
 
 `FrequentBlazor.Client.TestHarness` (a minimal Blazor Server host with one page, `/sample-form`, rendering `AutoForm` against a model exercising every `InputKind`) plus `FrequentBlazor.Client.A11yTests` (Playwright + `Deque.AxeCore.Playwright`) together are a real, passing, tool-verified accessibility test — not a manual review. Getting it running end-to-end surfaced two real issues along the way, both fixed in the harness rather than the library (since they were about the bare test page, not `AutoForm`'s generated markup): missing `<main>` landmark, missing `<PageTitle>`. Run it with `dotnet test` from `FrequentBlazor.Client.A11yTests`; requires Playwright's Chromium binary installed once per machine via the generated `playwright.ps1 install chromium` script in that project's build output.
@@ -107,3 +115,6 @@ To update either version: re-download the matching npm tarball (`bootstrap`, `bo
 - **`ThemePicker`** — Auto/Light/Dark `<select>` calling `frequentTheme.get/set`; already placed in `NavigationDrawer`, so apps using the drawer get it free. Does nothing without `ThemeScript` in the head.
 - Don't use `bg-light`/`text-dark`/`table-light`/`btn-light` in markup: they stay light in dark mode. Use `bg-body-secondary`/`text-body`.
 - Not yet verified in a real browser (build + package tests only).
+
+## Phone numbers
+Input: `PhoneInput` (live mask). Display: `Display/PhoneNumberDisplay.razor` (`Value`, optional `Link` for a `tel:` anchor), or `PhoneNumberMask.FormatForDisplay` / `ToDialable` when text is built in C#. Never print a raw stored phone string; US/Canada shows `(555) 123-4567`, a leading `+` gets loose international groups, unrecognised shapes are shown as stored.

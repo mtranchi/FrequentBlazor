@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
@@ -9,7 +9,7 @@
     <Authors>Michael Tranchida</Authors>
     <Description>Generic server-side infrastructure paired with FrequentBlazor.Client.</Description>
     <PackageProjectUrl>https://sentienthumans.com</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/mtranchi/FrequentBlazor</RepositoryUrl>
+    <!-- TODO: fill in RepositoryUrl once the GitHub repo exists, see CLAUDE.md's Extract task -->
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 

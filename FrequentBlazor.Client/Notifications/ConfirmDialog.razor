@@ -32,7 +32,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn btn-secondary" @onclick="() => Respond(false)">@CancelText</button>
-            <button class="btn btn-primary" @onclick="() => Respond(true)">@ConfirmText</button>
+            <button class="@ConfirmButtonClass" @onclick="() => Respond(true)">@ConfirmText</button>
         </div>
     </div>
 </dialog>
@@ -43,6 +43,10 @@
     /// <summary>Text for the confirm button. Default "OK".</summary>
     [Parameter]
     public string ConfirmText { get; set; } = "OK";
+
+    /// <summary>CSS classes for the confirm button. Default "btn btn-primary"; pass "btn btn-danger" for destructive actions.</summary>
+    [Parameter]
+    public string ConfirmButtonClass { get; set; } = "btn btn-primary";
 
     /// <summary>Text for the cancel button. Default "Cancel".</summary>
     [Parameter]

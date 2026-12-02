@@ -54,4 +54,28 @@ public class PhoneNumberMaskTests
     {
         Assert.Equal(string.Empty, PhoneNumberMask.Format(string.Empty));
     }
+
+    [Theory]
+    [InlineData("5551234567", "(555) 123-4567")]
+    [InlineData("15551234567", "(555) 123-4567")]
+    [InlineData("+1 555 123 4567", "+155 512 345 67")]
+    [InlineData("(555) 123-4567", "(555) 123-4567")]
+    [InlineData("+447891234567", "+447 891 234 567")]
+    [InlineData("555-1234", "555-1234")]
+    [InlineData("555123456789", "555123456789")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void FormatForDisplay_FormatsKnownShapesAndLeavesTheRestAlone(string stored, string expected)
+    {
+        Assert.Equal(expected, PhoneNumberMask.FormatForDisplay(stored));
+    }
+
+    [Theory]
+    [InlineData("(555) 123-4567", "5551234567")]
+    [InlineData("+44 789 123", "+44789123")]
+    [InlineData(null, "")]
+    public void ToDialable_KeepsOnlyDigitsAndALeadingPlus(string stored, string expected)
+    {
+        Assert.Equal(expected, PhoneNumberMask.ToDialable(stored));
+    }
 }
