@@ -1,0 +1,176 @@
+@namespace FrequentBlazor.Client.Loading
+
+@*
+    Put <AppStartupUi SplashImageUrl="icons/icon-512.png" /> in the host page's <body> (App.razor), right
+    above <Routes>. It is static HTML (not part of the WebAssembly render tree), so it paints the
+    instant the page arrives, long before the .NET runtime has downloaded. Two jobs:
+
+    1. LOADING SCREEN: a full-screen cover with an optional splash image and a Bootstrap spinner.
+       A small inline script removes it the moment the app renders its first element into <body>
+       (a MutationObserver, so no app code has to call anything).
+    2. STARTUP FAILURE + RUNTIME ERRORS: if the runtime fails to download or start (flaky network:
+       "download '_framework/System.xxxx.wasm' failed"), the spinner is replaced by a visible
+       message and a Reload button instead of the page staying blank. It reloads once by itself
+       first (a transient network blip usually clears), then shows the message if that fails too.
+       It also provides the standard #blazor-error-ui bar that Blazor's own script reveals on an
+       unhandled exception after startup (the Microsoft template's "An unhandled error has
+       occurred. Reload" bar, which this app was missing).
+
+    Rendered as MarkupString from compile-time constants (not literal <script>/<style> in the
+    .razor) because Razor warns about script tags in components and treats @ in CSS as code; the
+    content is fixed, never user input. Needs `@using FrequentBlazor.Client.Loading` in App.razor
+    and Bootstrap's stylesheet in the page head (spinner, button and theme variables).
+*@
+
+@((MarkupString)StyleTag)
+
+<div id="app-loading" role="status" aria-live="polite">
+    @if (!string.IsNullOrWhiteSpace(SplashImageUrl))
+    {
+        <img src="@SplashImageUrl" alt="" width="128" height="128" />
+    }
+    <div id="app-loading-spinner" class="spinner-border" aria-hidden="true"></div>
+    <p id="app-loading-message" class="mb-0">@Message</p>
+    <button id="app-loading-reload" type="button" class="btn btn-primary" hidden>Reload</button>
+</div>
+
+<div id="blazor-error-ui" class="alert alert-danger mb-0" role="alert" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload alert-link">Reload</a>
+    <button type="button" class="dismiss btn-close" aria-label="Dismiss"></button>
+</div>
+
+@((MarkupString)ScriptTag)
+
+@code {
+    /// <summary>Splash image shown above the spinner (e.g. "icons/icon-512.png", relative to the site root). Optional.</summary>
+    [Parameter]
+    public string SplashImageUrl { get; set; }
+
+    /// <summary>Text under the spinner while loading. Default "Loading…".</summary>
+    [Parameter]
+    public string Message { get; set; } = "Loading…";
+
+    private const string StyleTag = """
+        <style>
+        #app-loading {
+            position: fixed; inset: 0; z-index: 2000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 1rem; padding: 1rem; text-align: center;
+            background: var(--bs-body-bg, #fff); color: var(--bs-body-color, #212529);
+        }
+        #app-loading img { width: 8rem; height: 8rem; border-radius: 1.75rem; }
+        #blazor-error-ui {
+            display: none; position: fixed; bottom: 0; left: 0; width: 100%; z-index: 2100;
+            border-radius: 0; box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2); padding-right: 3rem;
+        }
+        #blazor-error-ui .dismiss { position: absolute; right: 0.75rem; top: 0.75rem; }
+        </style>
+        """;
+
+    private const string ScriptTag = """
+        <script>
+        (function () {
+            var loader = document.getElementById('app-loading');
+            var errorUi = document.getElementById('blazor-error-ui');
+            if (errorUi) {
+                var dismiss = errorUi.querySelector('.dismiss');
+                if (dismiss) dismiss.addEventListener('click', function () { errorUi.style.display = 'none'; });
+            }
+            if (!loader) return;
+
+            var RETRY_KEY = 'app-startup-retry-at';
+            var finished = false;
+            var slowTimer = null;
+            var message = document.getElementById('app-loading-message');
+            var spinner = document.getElementById('app-loading-spinner');
+            var reload = document.getElementById('app-loading-reload');
+            reload.addEventListener('click', function () { location.reload(); });
+
+            function finish() {
+                if (finished) return;
+                finished = true;
+                clearTimeout(slowTimer);
+                observer.disconnect();
+                loader.remove();
+            }
+
+            // The app has started once Blazor renders its first element into <body>. Blazor puts
+            // that element straight after its <!--Blazor:{...}--> marker comment, so that is what
+            // we look for: an element injected somewhere else (a browser extension, a password
+            // manager) must not count as "started", or it would hide a startup-failure message.
+            // If the page has no Blazor marker at all, fall back to "any new element counts" so
+            // the cover can never get stuck.
+            function isBlazorMarker(n) { return n.nodeType === 8 && n.data.indexOf('Blazor:') === 0; }
+            function pageHasMarker() {
+                for (var n = document.body.firstChild; n; n = n.nextSibling) if (isBlazorMarker(n)) return true;
+                return false;
+            }
+            function followsMarker(node) {
+                var p = node.previousSibling;
+                while (p && p.nodeType === 3) p = p.previousSibling;
+                return !!p && isBlazorMarker(p);
+            }
+            var observer = new MutationObserver(function (mutations) {
+                var hasMarker = pageHasMarker();
+                for (var i = 0; i < mutations.length; i++) {
+                    var added = mutations[i].addedNodes;
+                    for (var j = 0; j < added.length; j++) {
+                        var node = added[j];
+                        if (node.nodeType !== 1 || node === loader || node === errorUi) continue;
+                        var tag = node.tagName;
+                        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'TEMPLATE') continue;
+                        if (hasMarker && !followsMarker(node)) continue;
+                        finish();
+                        return;
+                    }
+                }
+            });
+            observer.observe(document.body, { childList: true });
+
+            function showProblem(text, stopSpinner) {
+                if (finished) return;
+                message.textContent = text;
+                if (stopSpinner) spinner.hidden = true;
+                reload.hidden = false;
+                loader.setAttribute('role', stopSpinner ? 'alert' : 'status');
+            }
+
+            function fail() {
+                if (finished) return;
+                // One quiet automatic retry per minute: a flaky-network download usually works the
+                // second time. If storage is blocked, skip straight to the message (no reload loop).
+                try {
+                    var last = Number(sessionStorage.getItem(RETRY_KEY)) || 0;
+                    if (Date.now() - last > 60000) {
+                        sessionStorage.setItem(RETRY_KEY, String(Date.now()));
+                        location.reload();
+                        return;
+                    }
+                } catch (e) { /* no storage: just show the message */ }
+                showProblem("The app couldn't finish loading. Check your connection, then reload.", true);
+            }
+
+            // Only startup problems count: the runtime/framework download or a framework script.
+            var startupPattern = /_framework|mono_|dotnet|blazor|download '/i;
+            function describe(reason) {
+                if (!reason) return '';
+                return String(reason.message || reason) + ' ' + String(reason.stack || '');
+            }
+            window.addEventListener('unhandledrejection', function (e) {
+                if (startupPattern.test(describe(e.reason))) fail();
+            });
+            window.addEventListener('error', function (e) {
+                var target = e.target;
+                if (target && target !== window && target.src && target.src.indexOf('_framework') !== -1) { fail(); return; }
+                if (startupPattern.test(String(e.message || '') + ' ' + String(e.filename || ''))) fail();
+            }, true);
+
+            // Slow is not failed: keep the spinner, but offer Reload.
+            slowTimer = setTimeout(function () {
+                showProblem('Still loading. This is taking longer than usual.', false);
+            }, 20000);
+        })();
+        </script>
+        """;
+}

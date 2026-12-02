@@ -65,7 +65,7 @@ public class SelectInput<TValue> : InputSelect<TValue>
         {
             builder.OpenElement(sequence++, "option");
             builder.AddAttribute(sequence++, "value", value!.ToString());
-            builder.AddContent(sequence++, value.ToString());
+            builder.AddContent(sequence++, EnumLabel.For((Enum)value));
             builder.CloseElement();
         }
     }

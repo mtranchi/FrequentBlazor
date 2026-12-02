@@ -24,6 +24,34 @@ public static class PhoneNumberMask
             : formatDomestic(truncate(digits, DomesticDigitCount));
     }
 
+    /// <summary>
+    /// Formats an already-stored phone number for read-only display: 10 digits (or 11 with a
+    /// leading US/Canada "1") become "(###) ###-####", a leading "+" gets the loose international
+    /// grouping, and anything else (extensions, partial or unusual numbers) is returned as stored
+    /// rather than mangled.
+    /// </summary>
+    public static string FormatForDisplay(string stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored)) return string.Empty;
+
+        var trimmed = stored.Trim();
+        if (trimmed.StartsWith('+')) return Format(trimmed);
+
+        var digits = new string(trimmed.Where(char.IsDigit).ToArray());
+        if (digits.Length == DomesticDigitCount + 1 && digits[0] == '1') digits = digits[1..];
+
+        return digits.Length == DomesticDigitCount ? formatDomestic(digits) : trimmed;
+    }
+
+    /// <summary>The digits (with a leading "+" if one was stored) a tel: link needs.</summary>
+    public static string ToDialable(string stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored)) return string.Empty;
+
+        var digits = new string(stored.Where(char.IsDigit).ToArray());
+        return stored.TrimStart().StartsWith('+') ? "+" + digits : digits;
+    }
+
     // Matches the "(###) ###-####" convention already used throughout this app's own
     // server-side PhoneNumber formatting (e.g. LandlordApp's TenantApplication.PhoneNumber
     // getter) -- progressively filled in as digits are typed rather than only once all 10 exist.

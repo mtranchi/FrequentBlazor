@@ -1,0 +1,26 @@
+@using FrequentBlazor.Client.FormComponents.Fields
+
+@* Read-only phone number: "(555) 123-4567" for US/Canada numbers, grouped for "+" international
+   numbers, anything unrecognised shown as stored. Use this (or PhoneNumberMask.FormatForDisplay
+   when the text has to be built in C#) instead of printing a raw phone string. Set Link to make it
+   a tel: link. The input-side counterpart is FormComponents.Fields.PhoneInput. *@
+
+@if (!string.IsNullOrWhiteSpace(Value))
+{
+    @if (Link)
+    {
+        <a href="tel:@PhoneNumberMask.ToDialable(Value)">@PhoneNumberMask.FormatForDisplay(Value)</a>
+    }
+    else
+    {
+        <span>@PhoneNumberMask.FormatForDisplay(Value)</span>
+    }
+}
+
+@code {
+    [Parameter]
+    public string Value { get; set; }
+
+    [Parameter]
+    public bool Link { get; set; }
+}
