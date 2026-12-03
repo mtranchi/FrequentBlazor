@@ -1,0 +1,68 @@
+@*
+    A standalone Bootstrap switch (a checkbox styled as a toggle: "form-check form-switch") for a setting that
+    takes effect the moment it is flipped, with no Save button. It is NOT an EditForm field, so unlike
+    CheckboxInput it needs no EditContext and no model; use CheckboxInput/AutoForm for a bool inside a form that
+    is submitted.
+
+    Accessibility: a real <input type="checkbox" role="switch"> with a <label for>, so a screen reader says
+    "switch, on/off" and Space toggles it. HelpText is tied to the input with aria-describedby.
+
+    Use it optimistically. The browser has already flipped the box when ValueChanged fires, and Blazor only
+    repaints the checkbox when Value changes between two renders. So the parent should set its own value to the
+    new one FIRST, then await the save, and set it back if the save fails (the render at the await and the
+    render after the revert are what keep the box in step with the real state):
+
+        <SwitchInput Label="Send rent reminders" Value="@enabled_" ValueChanged="toggleAsync" Disabled="@busy_" />
+
+        private async Task toggleAsync(bool value_) {
+            var previous = enabled_; enabled_ = value_;
+            try { await save(value_); } catch (HttpRequestException) { enabled_ = previous; }
+        }
+*@
+
+<div class="form-check form-switch @CssClass">
+    <input class="form-check-input" type="checkbox" role="switch" id="@inputId_" checked="@Value"
+           disabled="@Disabled" aria-describedby="@(HasHelp ? helpId_ : null)" @onchange="onChangedAsync" />
+    <label class="form-check-label" for="@inputId_">@Label</label>
+    @if (HasHelp)
+    {
+        <div id="@helpId_" class="form-text">@HelpText</div>
+    }
+</div>
+
+@code {
+    /// <summary>Whether the switch is on.</summary>
+    [Parameter]
+    public bool Value { get; set; }
+
+    /// <summary>Raised with the new value when the user flips the switch.</summary>
+    [Parameter]
+    public EventCallback<bool> ValueChanged { get; set; }
+
+    /// <summary>The visible label, also the switch's accessible name.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Optional smaller explanation under the label, read out with the switch.</summary>
+    [Parameter]
+    public string HelpText { get; set; }
+
+    /// <summary>True while a change is being saved (or the switch is not available).</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Extra Bootstrap classes for the wrapper, e.g. "mb-2".</summary>
+    [Parameter]
+    public string CssClass { get; set; }
+
+    /// <summary>Pass an id when a test or a link needs a stable one; otherwise one is generated.</summary>
+    [Parameter]
+    public string Id { get; set; }
+
+    private readonly string generatedId_ = "switch-" + Guid.NewGuid().ToString("N");
+    private string inputId_ => string.IsNullOrEmpty(Id) ? generatedId_ : Id;
+    private string helpId_ => inputId_ + "-help";
+    private bool HasHelp => !string.IsNullOrEmpty(HelpText);
+
+    private Task onChangedAsync(ChangeEventArgs args_) => ValueChanged.InvokeAsync(args_.Value is true);
+}
