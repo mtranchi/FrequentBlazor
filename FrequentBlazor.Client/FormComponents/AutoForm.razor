@@ -8,7 +8,7 @@
     reach for it instead of this (any form that mixes generated fields with a manual one).
 *@
 
-<EditFormEnhanced Model="Model" OnValidSubmit="OnValidSubmit" AdditionalAttributes="AdditionalAttributes">
+<EditFormEnhanced Model="Model" OnValidSubmit="OnValidSubmit" AutoFocus="AutoFocus" AdditionalAttributes="AdditionalAttributes">
     <DataAnnotationsValidator />
     <FormFieldsGenerator />
     @ChildContent
@@ -22,6 +22,11 @@
     /// <summary>Invoked when the form passes validation and is submitted.</summary>
     [Parameter]
     public EventCallback OnValidSubmit { get; set; }
+
+    /// <summary>Whether to focus the first field when the form first renders (default true, like EditFormEnhanced).
+    /// Set false for a form that is on the page at load: focusing it can scroll the page down.</summary>
+    [Parameter]
+    public bool AutoFocus { get; set; } = true;
 
     /// <summary>Extra markup rendered inside the form after the generated fields — typically a submit button.</summary>
     [Parameter]
