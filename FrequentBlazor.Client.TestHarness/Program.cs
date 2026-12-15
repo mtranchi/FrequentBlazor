@@ -2,8 +2,11 @@ using FrequentBlazor.Client.TestHarness.Components;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// ImageShrinkerFileInput hands its result back in one interop message, over SignalR's 32 KB
+// default under Server rendering (WebAssembly, which the apps use, has no such limit).
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+    .AddInteractiveServerComponents()
+    .AddHubOptions(options => options.MaximumReceiveMessageSize = 1024 * 1024);
 
 var app = builder.Build();
 

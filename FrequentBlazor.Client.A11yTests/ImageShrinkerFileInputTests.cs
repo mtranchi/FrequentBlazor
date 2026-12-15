@@ -7,7 +7,7 @@ namespace FrequentBlazor.Client.A11yTests;
 
 /// <summary>
 /// Verifies FrequentBlazor.Client.Media.ImageShrinkerFileInput actually works end to end in a real
-/// browser — the JS it depends on (loading browser-image-compression from jsDelivr, reading the
+/// browser — the JS it depends on (loading the vendored browser-image-compression, reading the
 /// file, compressing it) can't be exercised by a plain xUnit test. This project started as
 /// accessibility-only (see SampleFormAccessibilityTests) but the same Playwright + real-Kestrel-
 /// port setup is exactly what any "needs a real browser" check needs, so it lives here too.
@@ -53,11 +53,20 @@ public class ImageShrinkerFileInputTests : IAsyncLifetime
         page.Console += (_, msg) => Console.WriteLine($"[browser console] {msg.Type}: {msg.Text}");
         page.PageError += (_, error) => Console.WriteLine($"[browser page error] {error}");
 
+        // Uploads must not depend on a third party: record anything fetched from elsewhere,
+        // including by the web worker.
+        var outside = new List<string>();
+        page.Context.Request += (_, request) =>
+        {
+            var url = new Uri(request.Url);
+            if (url.Scheme.StartsWith("http") && url.Host != new Uri(factory_.ServerAddress).Host) outside.Add(request.Url);
+        };
+
         await page.GotoAsync($"{factory_.ServerAddress.TrimEnd('/')}/image-compression");
 
         // Blazor Server needs its SignalR circuit connected before OnAfterRenderAsync has run
         // and wired the JS side up — interacting before that would silently miss the event.
-        var fileInput = page.Locator("input[type='file']");
+        var fileInput = page.Locator("input[type='file'][data-ready]");
         await fileInput.WaitForAsync();
         await fileInput.SetInputFilesAsync(testImagePath_);
 
@@ -67,6 +76,7 @@ public class ImageShrinkerFileInputTests : IAsyncLifetime
 
         Assert.True(compressedSizeBytes > 0);
         Assert.True(compressedSizeBytes <= 50 * 1024, $"Expected <= 50 KB (the component's default), got {compressedSizeBytes} bytes");
+        Assert.DoesNotContain(outside, url => url.Contains("browser-image-compression"));
     }
 
     // Needs real detail (not a flat color) to meaningfully exercise compression, but pure random

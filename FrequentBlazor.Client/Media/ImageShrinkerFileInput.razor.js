@@ -1,8 +1,6 @@
-// Deliberately doesn't hand-roll image compression — instead loads the well-established,
-// widely-used browser-image-compression library from jsDelivr (a CDN mirror of npm), the same
-// way you'd pull in Bootstrap or jQuery from a CDN, rather than shipping/maintaining custom
-// canvas code for a well-solved problem. Pinned to an exact version so this component never
-// silently breaks if a newer release changes shape.
+// Deliberately doesn't hand-roll image compression: it uses browser-image-compression 2.0.2 (MIT),
+// served from this package's own wwwroot/lib so uploads do not depend on a third-party CDN. The web
+// worker imports the library again by URL, and would default to jsDelivr, so libURL is passed too.
 //
 // This file also never sends the original (multi-MB) file across the Blazor interop boundary —
 // the <input> element is read directly here in JS via the native File object, compressed
@@ -11,7 +9,7 @@
 // out to JS via DotNetStreamReference) which was both wasteful and the suspected source of an
 // unresolved hang in that version — this design has half as many interop hops for the large
 // payload, and none at all for it in the C#-bound direction.
-const LIBRARY_CDN_URL = 'https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.min.js';
+const LIBRARY_URL = new URL('../lib/browser-image-compression/browser-image-compression.js', import.meta.url).href;
 
 let libraryLoadPromise = null;
 
@@ -22,9 +20,9 @@ function ensureLibraryLoaded() {
 
     libraryLoadPromise ??= new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = LIBRARY_CDN_URL;
+        script.src = LIBRARY_URL;
         script.onload = resolve;
-        script.onerror = () => reject(new Error(`Failed to load ${LIBRARY_CDN_URL}`));
+        script.onerror = () => reject(new Error(`Failed to load ${LIBRARY_URL}`));
         document.head.appendChild(script);
     });
 
@@ -32,14 +30,18 @@ function ensureLibraryLoaded() {
 }
 
 export function attach(inputElement, dotNetRef, maxSizeMb) {
-    inputElement.addEventListener('change', async () => {
+    const compress = async () => {
         const file = inputElement.files[0];
         if (!file) return;
 
         await ensureLibraryLoaded();
 
-        const compressed = await window.imageCompression(file, { maxSizeMB: maxSizeMb, useWebWorker: true });
+        const compressed = await window.imageCompression(file, { maxSizeMB: maxSizeMb, useWebWorker: true, libURL: LIBRARY_URL });
         const bytes = new Uint8Array(await compressed.arrayBuffer());
         await dotNetRef.invokeMethodAsync('OnCompressedFromJs', bytes);
-    });
+    };
+
+    inputElement.addEventListener('change', compress);
+    // Lets a browser test know the listener is attached before it picks a file.
+    inputElement.dataset.ready = "true";
 }
