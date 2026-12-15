@@ -1,0 +1,163 @@
+@namespace FrequentBlazor.Client.FormComponents.Fields
+@using Microsoft.AspNetCore.Components.Forms
+@inherits InputBase<string>
+@implements IAsyncDisposable
+@inject IJSRuntime JsRuntime
+
+@*
+    A what-you-see editor for a string property that holds HTML: bold, italic, underline, headings, lists, quotes and
+    LINKS from a toolbar (select words, press the link button, type the address), so nobody types markup. It is a form
+    field like TextInput/TextAreaInput: a label, the editor, and a validation message, wired to the EditContext.
+
+        <RichTextInput @bind-Value="model.DescriptionHtml" DisplayName="Description" HelpText="Use the toolbar for bold and links." />
+
+    or, inside AutoForm / FormFieldsGenerator, mark the property:
+
+        [RichText, MaxLength(4000)] public string DescriptionHtml { get; set; }
+
+    The editor is Quill 2 (BSD-3, see wwwroot/lib/quill/LICENSE.md), vendored in this package. Its script and stylesheets
+    are added to the page <head> the first time an editor is shown, and only if they are not already there: nothing is
+    loaded by the layout, and a page without an editor never downloads Quill.
+
+    The value is HTML typed by a user, so the SERVER must sanitize it before storing or showing it (FrequentBlazor.Server's
+    HtmlSanitizerService); this component never trusts it.
+
+    Accessibility: the editing area is a role="textbox" aria-multiline region named by the label (aria-labelledby), with
+    aria-required / aria-invalid / aria-describedby kept in step, and every toolbar button has an accessible name.
+*@
+
+<div class="mb-3 rte">
+    @if (!string.IsNullOrEmpty(DisplayName))
+    {
+        <label id="@labelId_" class="form-label">@DisplayName@if (isRequired_)
+            {
+                <span class="ms-1 text-danger" aria-hidden="true">*</span>
+            }</label>
+    }
+    <div @ref="host_"></div>
+    <ValidationMessage For="ValueExpression" id="@validationMessageId_" role="alert" />
+    @if (!string.IsNullOrEmpty(HelpText))
+    {
+        <div id="@helpId_" class="form-text">@HelpText</div>
+    }
+</div>
+
+@code {
+    private const string JsModulePath = "./_content/FrequentBlazor.Client/FormComponents/Fields/RichTextInput.razor.js";
+
+    /// <summary>When set, drives Value/ValueChanged/ValueExpression from this field's metadata (AutoForm).</summary>
+    [Parameter]
+    public FormFieldMetadata Field { get; set; }
+
+    /// <summary>The model instance <see cref="Field"/> reads/writes, when Field is set.</summary>
+    [Parameter]
+    public object Model { get; set; }
+
+    /// <summary>Optional smaller explanation under the editor, read out with it.</summary>
+    [Parameter]
+    public string HelpText { get; set; }
+
+    /// <summary>Marks the field required (the red asterisk and aria-required). AutoForm sets it from [Required].</summary>
+    [Parameter]
+    public bool Required { get; set; }
+
+    [CascadingParameter]
+    private EditContext AmbientEditContext { get; set; }
+
+    private readonly Guid formInstanceId_ = Guid.NewGuid();
+    private readonly string labelId_ = "rte-label-" + Guid.NewGuid().ToString("N");
+    private readonly string validationMessageId_ = "rte-validation-" + Guid.NewGuid().ToString("N");
+    private readonly string helpId_ = "rte-help-" + Guid.NewGuid().ToString("N");
+
+    private ElementReference host_;
+    private IJSObjectReference module_;
+    private DotNetObjectReference<RichTextInput> self_;
+    private string lastKnownHtml_;
+    private bool lastInvalid_;
+    private bool isRequired_ => Required || (Field?.IsRequired ?? false);
+
+    // See TextAreaInput for why Field/Model are applied here, before base.SetParametersAsync, and not in OnParametersSet.
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        if (parameters.TryGetValue<FormFieldMetadata>(nameof(Field), out var field) && field is not null)
+        {
+            var model = parameters.GetValueOrDefault<object>(nameof(Model));
+            Value = (string)field.Getter(model);
+            ValueChanged = EventCallback.Factory.Create<string>(this, v => field.Setter(model, v));
+            ValueExpression = PropertyAccessor.BuildValueExpression<string>(field.Property, model);
+        }
+
+        return base.SetParametersAsync(parameters);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Field is not null && string.IsNullOrEmpty(DisplayName)) DisplayName = Field.DisplayName;
+
+        base.OnParametersSet();
+    }
+
+    protected override bool TryParseValueFromString(string value, out string result, out string validationErrorMessage)
+    {
+        result = value;
+        validationErrorMessage = null;
+        return true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        bool invalid = FieldAccessibility.IsInvalid(AmbientEditContext, FieldIdentifier);
+        string current = Value ?? string.Empty;
+
+        if (firstRender)
+        {
+            self_ = DotNetObjectReference.Create(this);
+            module_ = await JsRuntime.InvokeAsync<IJSObjectReference>("import", JsModulePath);
+            await module_.InvokeVoidAsync("init", host_, string.IsNullOrEmpty(DisplayName) ? null : labelId_, current, self_,
+                isRequired_, invalid, validationMessageId_, string.IsNullOrEmpty(HelpText) ? null : helpId_);
+            lastKnownHtml_ = current;
+            lastInvalid_ = invalid;
+            return;
+        }
+
+        if (module_ is null) return;
+
+        if (current != lastKnownHtml_)
+        {
+            // The page loaded or cleared the text (an existing item, or after saving): show it in the editor.
+            lastKnownHtml_ = current;
+            await module_.InvokeVoidAsync("setHtml", host_, current);
+        }
+
+        if (invalid != lastInvalid_)
+        {
+            lastInvalid_ = invalid;
+            await module_.InvokeVoidAsync("setInvalid", host_, invalid);
+        }
+    }
+
+    /// <summary>Called by the editor script (debounced while typing, and when focus leaves) with the current HTML.</summary>
+    [JSInvokable]
+    public void OnChanged(string html)
+    {
+        lastKnownHtml_ = html;
+        CurrentValueAsString = html;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module_ is not null)
+        {
+            try
+            {
+                await module_.InvokeVoidAsync("destroy", host_);
+                await module_.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+
+        self_?.Dispose();
+    }
+}

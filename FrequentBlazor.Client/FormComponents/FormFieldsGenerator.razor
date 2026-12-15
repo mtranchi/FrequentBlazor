@@ -44,6 +44,7 @@
         InputKind.Text => typeof(Fields.TextInput),
         InputKind.Phone => typeof(Fields.PhoneInput),
         InputKind.TextArea => typeof(Fields.TextAreaInput),
+        InputKind.RichText => typeof(Fields.RichTextInput),
         InputKind.Number => typeof(Fields.NumberInput<>).MakeGenericType(field.ValueType),
         InputKind.Date => typeof(Fields.DateInput<>).MakeGenericType(field.ValueType),
         InputKind.Checkbox => typeof(Fields.CheckboxInput),

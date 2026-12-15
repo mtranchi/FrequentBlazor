@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using FrequentBlazor.Client.FormComponents;
 
 namespace FrequentBlazor.Client.TestHarness;
 
@@ -20,6 +21,9 @@ public class SampleFormModel
 
     [MaxLength(2000)]
     public string LongText { get; set; } = string.Empty;
+
+    [RichText, MaxLength(4000)]
+    public string RichNotes { get; set; } = string.Empty;
 
     public int Number { get; set; }
 

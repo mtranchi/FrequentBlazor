@@ -15,6 +15,9 @@ public enum InputKind
     /// <summary>A multi-line text box (a <see cref="string"/> property with a long MaxLength).</summary>
     TextArea,
 
+    /// <summary>A what-you-see HTML editor (a <see cref="string"/> property marked <c>[RichText]</c>).</summary>
+    RichText,
+
     /// <summary>A numeric input (int, decimal, double, float, long, short, byte, and their nullable forms).</summary>
     Number,
 

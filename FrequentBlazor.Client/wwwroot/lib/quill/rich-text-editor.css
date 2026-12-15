@@ -1,0 +1,12 @@
+/* App styling on top of Quill's snow theme: taller writing area, and the toolbar and text follow Bootstrap's light/dark theme. */
+.rte .ql-editor { min-height: 10rem; font-size: 1rem; }
+.rte .ql-toolbar.ql-snow, .rte .ql-container.ql-snow { border-color: var(--bs-border-color); }
+.rte .ql-container.ql-snow { color: var(--bs-body-color); }
+.rte .ql-editor.ql-blank::before { color: var(--bs-secondary-color); }
+[data-bs-theme="dark"] .rte .ql-snow .ql-stroke { stroke: var(--bs-body-color); }
+[data-bs-theme="dark"] .rte .ql-snow .ql-fill, [data-bs-theme="dark"] .rte .ql-snow .ql-stroke.ql-fill { fill: var(--bs-body-color); }
+[data-bs-theme="dark"] .rte .ql-snow .ql-picker { color: var(--bs-body-color); }
+[data-bs-theme="dark"] .rte .ql-snow .ql-picker-options { background-color: var(--bs-body-bg); border-color: var(--bs-border-color); }
+[data-bs-theme="dark"] .rte .ql-snow a { color: var(--bs-link-color); }
+[data-bs-theme="dark"] .rte .ql-snow.ql-toolbar button:hover .ql-stroke, [data-bs-theme="dark"] .rte .ql-snow.ql-toolbar button.ql-active .ql-stroke { stroke: var(--bs-primary); }
+[data-bs-theme="dark"] .rte .ql-snow.ql-toolbar button:hover .ql-fill, [data-bs-theme="dark"] .rte .ql-snow.ql-toolbar button.ql-active .ql-fill { fill: var(--bs-primary); }

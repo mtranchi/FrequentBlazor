@@ -39,6 +39,9 @@ public class SampleFormAccessibilityTests : IAsyncLifetime
     public async Task SampleForm_HasNoAxeViolations()
     {
         var page = await browser_.NewPageAsync();
+        var browserProblems = new List<string>();
+        page.Console += (_, m) => { if (m.Type == "error") browserProblems.Add(m.Text); };
+        page.PageError += (_, e) => browserProblems.Add(e);
         var response = await page.GotoAsync($"{factory_.ServerAddress.TrimEnd('/')}/sample-form");
         Assert.NotNull(response);
         Assert.True(response.Ok, $"Navigation failed: {response.Status} {response.StatusText}. Address was {factory_.ServerAddress}");
@@ -48,6 +51,16 @@ public class SampleFormAccessibilityTests : IAsyncLifetime
         // "input" selector also matches the antiforgery hidden input, which never becomes
         // visible, so it has to be scoped to an actual visible field.
         await page.WaitForSelectorAsync("input[name='ShortText']");
+
+        // The rich-text editor adds Quill to the page on demand, so wait for its toolbar before scanning.
+        try
+        {
+            await page.WaitForSelectorAsync(".rte .ql-toolbar");
+        }
+        catch (TimeoutException)
+        {
+            throw new Xunit.Sdk.XunitException("The rich-text editor never appeared. Browser errors: " + string.Join(" | ", browserProblems));
+        }
 
         var results = await page.RunAxe();
 
