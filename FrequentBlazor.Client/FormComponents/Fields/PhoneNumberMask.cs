@@ -19,6 +19,11 @@ public static class PhoneNumberMask
         var isInternational = raw.TrimStart().StartsWith('+');
         var digits = new string(raw.Where(char.IsDigit).ToArray());
 
+        // A pasted "+1 555 123 4567" or "1 555 123 4567" is a US/Canada number with its country code: show it
+        // the domestic way. A lone "+1" stays as typed until a second digit shows which way it is going.
+        if (isInternational && digits.Length >= 2 && digits[0] == '1') return formatDomestic(truncate(digits[1..], DomesticDigitCount));
+        if (!isInternational && digits.Length > DomesticDigitCount && digits[0] == '1') digits = digits[1..];
+
         return isInternational
             ? formatInternational(truncate(digits, InternationalMaxDigits))
             : formatDomestic(truncate(digits, DomesticDigitCount));

@@ -41,12 +41,32 @@ public class PhoneNumberMaskTests
         Assert.Equal(expected, PhoneNumberMask.Format(raw));
     }
 
+    [Theory]
+    [InlineData("+1", "+1")]
+    [InlineData("+15", "(5")]
+    [InlineData("+1 555 123 4567", "(555) 123-4567")]
+    [InlineData("+1 (555) 123-4567", "(555) 123-4567")]
+    [InlineData("+15551234567", "(555) 123-4567")]
+    [InlineData("1 555 123 4567", "(555) 123-4567")]
+    [InlineData("15551234567", "(555) 123-4567")]
+    [InlineData("1-555-123-4567", "(555) 123-4567")]
+    public void Format_DropsTheUsCountryCodeFromAPastedNumber(string raw, string expected)
+    {
+        Assert.Equal(expected, PhoneNumberMask.Format(raw));
+    }
+
+    [Fact]
+    public void Format_KeepsOtherCountryCodesInternational()
+    {
+        Assert.Equal("+447 891 234 567", PhoneNumberMask.Format("+44 7891 234 567"));
+    }
+
     [Fact]
     public void Format_TruncatesInternationalInputBeyondFifteenDigits()
     {
-        var result = PhoneNumberMask.Format("+1234567890123456789");
+        var result = PhoneNumberMask.Format("+4412345678901234567");
 
-        Assert.Equal("+123 456 789 012 345", result);
+        Assert.Equal("+441 234 567 890 123", result);
     }
 
     [Fact]
@@ -58,7 +78,7 @@ public class PhoneNumberMaskTests
     [Theory]
     [InlineData("5551234567", "(555) 123-4567")]
     [InlineData("15551234567", "(555) 123-4567")]
-    [InlineData("+1 555 123 4567", "+155 512 345 67")]
+    [InlineData("+1 555 123 4567", "(555) 123-4567")]
     [InlineData("(555) 123-4567", "(555) 123-4567")]
     [InlineData("+447891234567", "+447 891 234 567")]
     [InlineData("555-1234", "555-1234")]
