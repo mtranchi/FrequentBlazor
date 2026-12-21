@@ -44,7 +44,8 @@ public static partial class FormMetadataCache
     {
         var isPhone = property.GetCustomAttribute<PhoneAttribute>() is not null;
         var isRichText = property.GetCustomAttribute<RichTextAttribute>() is not null;
-        var inputKind = ResolveInputKind(property.PropertyType, property.GetCustomAttribute<MaxLengthAttribute>(), isPhone, isRichText);
+        var isMultiline = property.GetCustomAttribute<DataTypeAttribute>()?.DataType == DataType.MultilineText;
+        var inputKind = ResolveInputKind(property.PropertyType, property.GetCustomAttribute<MaxLengthAttribute>(), isPhone, isRichText, isMultiline);
 
         return new FormFieldMetadata
         {
@@ -80,7 +81,7 @@ public static partial class FormMetadataCache
         type == typeof(int) || type == typeof(decimal) || type == typeof(double)
             || type == typeof(float) || type == typeof(long) || type == typeof(short) || type == typeof(byte);
 
-    private static InputKind ResolveInputKind(Type propertyType, MaxLengthAttribute maxLength, bool isPhone, bool isRichText)
+    private static InputKind ResolveInputKind(Type propertyType, MaxLengthAttribute maxLength, bool isPhone, bool isRichText, bool isMultiline)
     {
         var underlyingType = Nullable.GetUnderlyingType(propertyType) ?? propertyType;
 
@@ -92,7 +93,8 @@ public static partial class FormMetadataCache
         // Only string reaches here — see IsSupportedScalarType.
         if (isRichText) return InputKind.RichText;
         if (isPhone) return InputKind.Phone;
-        return maxLength is { Length: > 256 } ? InputKind.TextArea : InputKind.Text;
+        // [DataType(DataType.MultilineText)] asks for a text area whatever the length; a long [MaxLength] gets one too.
+        return isMultiline || maxLength is { Length: > 256 } ? InputKind.TextArea : InputKind.Text;
     }
 
     private static string SplitPascalCase(string propertyName) =>
