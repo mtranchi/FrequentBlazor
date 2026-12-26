@@ -14,14 +14,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="HtmlSanitizer" Version="9.0.967" />
+    <PackageReference Include="HtmlSanitizer" Version="11.0.103" />
     <!-- HtmlSanitizer hard-pins its transitive AngleSharp dependency to exactly 0.17.1, which has
          a Moderate mXSS advisory (GHSA-pgww-w46g-26qg, fixed in 1.5.0) — ironic since AngleSharp is
          the actual HTML parser this package's sanitizer relies on. Upgrading HtmlSanitizer alone
          does not resolve this (still pins 0.17.1 even at latest). This direct override forces the
          patched version; verified via a "dotnet list package" vulnerable/include-transitive scan
          showing zero vulnerabilities after this override, and a clean build. -->
-    <PackageReference Include="AngleSharp" Version="1.5.2" />
+    <PackageReference Include="AngleSharp" Version="1.11.4" />
   </ItemGroup>
 
 </Project>
