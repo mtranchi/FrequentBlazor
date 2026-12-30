@@ -1,0 +1,70 @@
+@namespace FrequentBlazor.Client.Settings
+@using System.Net.Http.Json
+@using FrequentBlazor.Client.FormComponents
+@using FrequentBlazor.Shared.Settings
+@typeparam TSettings where TSettings : class, ISetting, new()
+@inject HttpClient Http
+
+@* One settings class as an editable form, generated from its properties. The server side is MapSetting<TSettings>(),
+   which allows the Dev role only; the app's HttpClient must send the signed-in user's token. *@
+
+<section class="mb-4" aria-labelledby="@headingId">
+    <h2 id="@headingId" class="h5">@Title</h2>
+
+    @if (model != null)
+    {
+        <AutoForm Model="model" OnValidSubmit="saveAsync" AutoFocus="false">
+            <button type="submit" class="btn btn-primary" disabled="@busy">Save</button>
+        </AutoForm>
+    }
+
+    <p role="status" aria-live="polite" class="mt-2 @(failed ? "text-danger" : "text-success")">@message</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; }
+
+    private readonly string headingId = "settings-" + TSettings.Key;
+    private TSettings model;
+    private string message;
+    private bool failed;
+    private bool busy;
+
+    private static string url => "api/dev/settings/" + TSettings.Key;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            model = await Http.GetFromJsonAsync<TSettings>(url);
+        }
+        catch (HttpRequestException)
+        {
+            report("These settings could not be loaded.", true);
+        }
+    }
+
+    private async Task saveAsync()
+    {
+        busy = true;
+        message = null;
+
+        try
+        {
+            using var response = await Http.PutAsJsonAsync(url, model);
+            report(response.IsSuccessStatusCode ? "Saved." : "Not saved. Check the values and try again.", !response.IsSuccessStatusCode);
+        }
+        catch (HttpRequestException)
+        {
+            report("Not saved. Try again.", true);
+        }
+
+        busy = false;
+    }
+
+    private void report(string message_, bool failed_)
+    {
+        message = message_;
+        failed = failed_;
+    }
+}

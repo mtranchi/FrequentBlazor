@@ -20,3 +20,7 @@ See each project's own `CLAUDE.md` for design notes and usage.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Settings
+
+Keep any app setting in one table as JSON, typed by a C# class that implements `ISetting`. `FrequentBlazor.Server` has the entity, the store and the endpoints (`MapSetting<T>()`, `Dev` role); `SettingsEditor` in `FrequentBlazor.Client` builds the edit form from the class.

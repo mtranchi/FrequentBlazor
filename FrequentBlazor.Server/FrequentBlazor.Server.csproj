@@ -14,6 +14,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\FrequentBlazor.Shared\FrequentBlazor.Shared.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
     <PackageReference Include="HtmlSanitizer" Version="11.0.103" />
     <!-- HtmlSanitizer hard-pins its transitive AngleSharp dependency to exactly 0.17.1, which has
          a Moderate mXSS advisory (GHSA-pgww-w46g-26qg, fixed in 1.5.0) — ironic since AngleSharp is

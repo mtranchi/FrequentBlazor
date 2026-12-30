@@ -15,6 +15,10 @@
 
 
   <ItemGroup>
+    <ProjectReference Include="..\FrequentBlazor.Shared\FrequentBlazor.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <SupportedPlatform Include="browser" />
   </ItemGroup>
 

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -58,6 +59,9 @@ public class CheckboxInput : InputCheckbox
         AdditionalAttributes = FieldAccessibility.BuildInputAttributes(
             AdditionalAttributes, id, validationMessageId, isRequired, isInvalid, "form-check-input");
 
-        InputRenderer.RenderCheckbox(builder, DisplayName, id, validationMessageId, ValueExpression, isRequired, base.BuildRenderTree);
+        var isSwitch = Field?.Property.GetCustomAttribute<SwitchAttribute>() is not null;
+        if (isSwitch) AdditionalAttributes = new Dictionary<string, object>(AdditionalAttributes) { ["role"] = "switch" };
+
+        InputRenderer.RenderCheckbox(builder, DisplayName, id, validationMessageId, ValueExpression, isRequired, base.BuildRenderTree, isSwitch);
     }
 }

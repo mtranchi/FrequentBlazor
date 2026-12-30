@@ -75,10 +75,11 @@ internal static class InputRenderer
         string validationMessageId,
         Expression<Func<TValue>> valueExpression,
         bool isRequired,
-        Action<RenderTreeBuilder> renderBaseInput)
+        Action<RenderTreeBuilder> renderBaseInput,
+        bool isSwitch = false)
     {
         builder.OpenElement(0, "div");
-        builder.AddAttribute(1, "class", "mb-3 form-check");
+        builder.AddAttribute(1, "class", isSwitch ? "mb-3 form-check form-switch" : "mb-3 form-check");
 
         renderBaseInput(builder);
 
